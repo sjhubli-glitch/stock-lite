@@ -158,6 +158,12 @@ details summary{cursor:pointer;padding:4px 0}
 
 @media (max-width:370px){.tile{height:104px}.rkh,.rkr{grid-template-columns:1fr 60px 92px}.sl{gap:8px}}
 @media (min-width:700px){#app{padding-top:16px}.top{margin:0 0 14px;border:1px solid var(--line);border-radius:14px;position:sticky;top:10px}}
+
+/* rack lagana */
+.prog .bar{height:8px;border-radius:6px;background:var(--bg);overflow:hidden;margin:8px 0 4px}.prog .bar i{display:block;height:100%;background:var(--acc);border-radius:6px}
+.tbl{display:grid;grid-template-columns:1fr 72px auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.tbl:first-child{border-top:0}
+.tbok{margin:0;height:42px;padding:0 12px;width:auto;min-width:84px;font-size:14px;white-space:nowrap}
+.wfile{width:100%;height:50px;margin-top:12px}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -610,7 +616,7 @@ async function openCompany(co) {
     try { S.settings = await S.B.settings(); } catch (e) { S.settings = {}; }
     if (!S.settings.firm) S.settings.firm = S.coName;
     S.view = 'home'; render();
-    S.unwatch = S.B.watchStock(maps => { rebuild(maps); if (!document.activeElement || !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) render(); else renderSoft(); }, e => toast('Stock not loading: ' + (e.message || e), true));
+    S.unwatch = S.B.watchStock(maps => { rebuild(maps); if (!document.activeElement || !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) render(); else { renderSoft(); const tp = $('tbProg'); if (tp) tp.innerHTML = tbdProgHtml(); } }, e => toast('Stock not loading: ' + (e.message || e), true));
 }
 
 /* ---------- 🏢 companies (Super Admin) ---------- */
@@ -797,29 +803,92 @@ async function inwSave() {
 }
 
 /* ---------- 📍 rack lagana (TBD → rack) ---------- */
-const TB = { rack: {}, qty: {} };
+/* Rack lagana — walk the godown rack by rack: choose the rack once, then type each code found there.
+   For a big first-time job there is also the Excel way: download the TBD list, fill Rack, upload it. */
+const TB = { rack: '', code: '', qty: {}, recent: [], q: '', imp: null };
+function tbdRows() { return S.rows.filter(r => r.rack === LITE_TBD); }
+function tbdProgHtml() {
+  const all = tbdRows(), totalItems = S.items.size;
+  const done = totalItems - new Set(all.map(r => itemKey(r.code, r.finish, r.thickness))).size;
+  const pct = totalItems ? Math.round(done * 100 / totalItems) : 100;
+  return `<div class="lh"><b>${done} of ${totalItems} items have a rack</b><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>
+     <p class="small muted">${all.length} lines still in TBD. Jab tak rack nahi lagta, maal TBD se bhi less ho sakta hai — kaam dheere-dheere kar sakte hain.</p>`;
+}
 function tbdPage() {
-  const list = S.rows.filter(r => r.rack === LITE_TBD).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-  softHtml = null;
-  return header('Rack lagana', true) + `<p class="small muted">These items have no rack yet (TBD). Type the rack, change qty if only part goes there, tap ✓.</p>
-   ${!list.length ? `<div class="card center">All items have a rack. ✓</div>` : list.slice(0, 150).map(r => { const id = r.id.replace(/[^A-Za-z0-9]/g, '_'); return `<div class="card tb"><div class="ih"><b>${esc(r.code)} ${esc(r.finish)}</b><span>${esc(r.thickness)}</span><em>${fmt(r.qty)}</em></div>
-     <div class="tbr"><input id="tr_${id}" class="inp" placeholder="Rack" value="${esc(TB.rack[r.id] || '')}" oninput="TB.rack[${jsq(r.id)}]=this.value" autocomplete="off"><input id="tq_${id}" class="inp" inputmode="decimal" value="${esc(TB.qty[r.id] || fmt(r.qty))}" oninput="TB.qty[${jsq(r.id)}]=this.value"><button class="big blue" onclick="tbdSet(${jsq(r.id)})" ${S.busy ? 'disabled' : ''}>✓</button></div></div>`; }).join('')}
-   ${list.length > 150 ? `<p class="small muted center">Showing 150 of ${list.length}. Search a code in Stock to find others.</p>` : ''}`;
+  const all = tbdRows();
+  softHtml = () => {
+    if (!TB.rack) return `<p class="small muted center">Pehle upar rack likhein (jaise R12), phir us rack ke items ke code.</p>`;
+    if (!TB.code.trim()) return `<p class="small muted center">Rack <b>${esc(TB.rack)}</b> mein jo item hai uska code likhein.</p>`;
+    const t = liteNorm(TB.code).split(' ').filter(Boolean); const code = liteCodeKey(t[0] || ''), rest = t.slice(1);
+    let list = all.filter(r => liteCodeKey(r.code).startsWith(code) && rest.every(w => r.finish.startsWith(w) || r.thickness.startsWith(w)));
+    const ex = list.filter(r => liteCodeKey(r.code) === code); if (ex.length) list = ex;
+    if (!list.length) { const has = S.rows.filter(r => liteCodeKey(r.code) === code && r.rack !== LITE_TBD); return `<div class="card center small">${has.length ? `${esc(TB.code)} already has a rack: ${has.map(r => `${esc(r.finish)} → ${esc(r.rack)}`).join(', ')}` : `No TBD stock for <b>${esc(TB.code)}</b>.`}</div>`; }
+    return `<div class="card sres">${list.slice(0, 12).map(r => { const id = r.id.replace(/[^A-Za-z0-9]/g, '_'); return `<div class="tbl"><span class="sl-i"><b>${esc(r.code)} ${esc(r.finish)}</b><small>${esc(r.thickness)} · ${fmt(r.qty)} in TBD</small></span>
+      <input id="tq_${id}" class="inp sm-inp" inputmode="decimal" value="${esc(TB.qty[r.id] != null ? TB.qty[r.id] : fmt(r.qty))}" oninput="TB.qty[${jsq(r.id)}]=this.value" onkeydown="if(event.key==='Enter')tbdSet(${jsq(r.id)})" aria-label="Qty">
+      <button class="big tbok" onclick="tbdSet(${jsq(r.id)})" ${S.busy ? 'disabled' : ''}>→ ${esc(TB.rack)}</button></div>`; }).join('')}</div>`;
+  };
+  return header('Rack lagana', true) + `<div class="card prog" id="tbProg">${tbdProgHtml()}</div>
+   <div class="tabs"><button class="${TB.mode !== 'excel' ? 'on' : ''}" onclick="TB.mode='walk';render()">${ic('pin')} Rack-wise</button><button class="${TB.mode === 'excel' ? 'on' : ''}" onclick="TB.mode='excel';render()">${ic('file')} Excel se</button></div>
+   ${TB.mode === 'excel' ? tbdExcelHtml(all) : `<div class="card"><label>1 · Rack (jahan khade ho)</label><input id="tbRack" class="inp big-inp" value="${esc(TB.rack)}" placeholder="e.g. R12" autocomplete="off" oninput="TB.rack=liteNorm(this.value);renderSoft()">
+     ${TB.recent.length ? `<div class="chips">${TB.recent.map(r => `<button class="chip sm ${TB.rack === r ? 'on' : ''}" onclick="TB.rack=${jsq(r)};render()">${esc(r)}</button>`).join('')}</div>` : ''}
+     <label>2 · Code (is rack mein jo item hai)</label><input id="tbCode" class="inp big-inp" value="${esc(TB.code)}" placeholder="e.g. 618" autocomplete="off" oninput="TB.code=this.value;renderSoft()"></div>
+     <div id="soft">${softHtml()}</div>`}`;
 }
 async function tbdSet(id) {
   const r = S.rows.find(x => x.id === id); if (!r) return;
-  const rack = liteNorm(TB.rack[id] || ''), q = num(TB.qty[id] || r.qty);
-  if (!rack || rack === LITE_TBD) return toast('Type the rack.', true);
+  const rack = liteNorm(TB.rack), q = num(TB.qty[id] != null ? TB.qty[id] : r.qty);
+  if (!rack || rack === LITE_TBD) return toast('Pehle rack likhein.', true);
   if (!(q > 0) || q > r.qty + 1e-9) return toast(`Qty 1 to ${fmt(r.qty)}.`, true);
-  S.busy = true; render();
+  S.busy = true; renderSoft();
   const base = { code: r.code, finish: r.finish, thickness: r.thickness };
-  try { await S.B.apply([{ ...base, rack: LITE_TBD, delta: -q }, { ...base, rack, delta: q }], { type: 'SHIFT', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: `${LITE_TBD} → ${rack}` }); delete TB.rack[id]; delete TB.qty[id]; toast(`✓ ${r.code} ${r.finish}: ${fmt(q)} → ${rack}`); }
+  try {
+    await S.B.apply([{ ...base, rack: LITE_TBD, delta: -q }, { ...base, rack, delta: q }], { type: 'SHIFT', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: `${LITE_TBD} → ${rack}` });
+    delete TB.qty[id]; TB.code = ''; TB.recent = [rack, ...TB.recent.filter(x => x !== rack)].slice(0, 6);
+    toast(`✓ ${r.code} ${r.finish}: ${fmt(q)} → ${rack}`);
+  } catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render(); const el = $('tbCode'); el && el.focus();
+}
+/* Excel way */
+function tbdExcelHtml(all) {
+  const I = TB.imp;
+  return `<div class="card"><h3>1 · TBD list download</h3><p class="small muted">Excel mein khulegi. Har line mein <b>Rack</b> bharein. Ek item 2 rack mein ho to line copy karke qty baant dein.</p>
+    <button class="ghost" onclick="tbdDownload()" ${all.length ? '' : 'disabled'}>${ic('down')} TBD list (${all.length} lines)</button></div>
+   <div class="card"><h3>2 · Bhari hui file upload</h3><label class="ghost filebtn">${ic('upload')} Choose file<input type="file" accept=".xlsx,.csv,.txt" onchange="tbdFile(this)" hidden></label>
+    ${I && I.err ? `<p class="small warn">${esc(I.err)}</p>` : ''}
+    ${I && I.lines ? `<p class="small"><b>${I.lines.length}</b> lines ready → ${new Set(I.lines.map(l => l.rack)).size} racks · <b>${fmt(I.lines.reduce((s, l) => s + l.qty, 0))}</b> sheets</p>
+      ${I.bad.length ? `<details><summary class="small warn">Not taken (${I.bad.length})</summary>${I.bad.slice(0, 200).map(b => `<div class="small">Row ${b.row}: ${esc(b.why)}</div>`).join('')}</details>` : ''}
+      <button class="big" onclick="tbdApply()" ${S.busy || !I.lines.length ? 'disabled' : ''}>✓ Rack lagao (${I.lines.length} lines)</button>` : ''}</div>`;
+}
+function tbdDownload() {
+  const rows = tbdRows().sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }) || a.finish.localeCompare(b.finish));
+  download(`tbd-racks-${liteToday()}.csv`, ['Code,Finish,Thickness,Qty,Rack', ...rows.map(r => [r.code, r.finish, r.thickness, r.qty, ''].map(csvCell).join(','))].join('\n'));
+}
+async function tbdFile(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return; TB.imp = {};
+  try {
+    const t = await liteReadFile(f); const lines = [], bad = t.bad.slice(); const left = new Map(tbdRows().map(r => [itemKey(r.code, r.finish, r.thickness), r.qty]));
+    t.items.forEach((x, i) => {
+      if (!x.rack || x.rack === LITE_TBD) return;                       // rack not filled yet → stays TBD
+      const k = itemKey(x.code, x.finish, x.thickness); const have = left.get(k) || 0;
+      if (have <= 0) { bad.push({ row: i + 2, why: `${x.code} ${x.finish} ${x.thickness}: nothing left in TBD` }); return; }
+      const q = Math.min(x.qty, have); if (q < x.qty) bad.push({ row: i + 2, why: `${x.code} ${x.finish}: only ${fmt(have)} in TBD, ${fmt(q)} taken` });
+      left.set(k, have - q); lines.push({ code: x.code, finish: x.finish, thickness: x.thickness, rack: x.rack, qty: q });
+    });
+    TB.imp = { lines, bad }; if (!lines.length) TB.imp.err = 'No line with a Rack filled in.';
+  } catch (e) { TB.imp = { err: 'Could not read: ' + (e.message || e) }; }
+  inp.value = ''; render();
+}
+async function tbdApply() {
+  const I = TB.imp; if (!I || !I.lines || !I.lines.length) return;
+  S.busy = true; render();
+  const L = []; for (const l of I.lines) { const base = { code: l.code, finish: l.finish, thickness: l.thickness }; L.push({ ...base, rack: LITE_TBD, delta: -l.qty }, { ...base, rack: l.rack, delta: l.qty }); }
+  try { await S.B.apply(L, { type: 'SHIFT', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: `${LITE_TBD} → racks from Excel · ${I.lines.length} lines` }); toast(`✓ Rack lag gaya: ${I.lines.length} lines`); TB.imp = null; }
   catch (e) { toast('Not saved: ' + (e.message || e), true); }
   S.busy = false; render();
 }
 
 /* ---------- inward from a bill (paste text or Excel/CSV) ---------- */
-const LITE_BILL_SKIP = /\b(invoice|inv\.?\s*no|bill\s*no|gstin|gst\s*no|cgst|sgst|igst|cess|hsn\/sac|total|sub\s*total|round|phone|mobile|ph\.?|tel|date|dated|bank|ifsc|a\/c|account|pin\s*code|pincode|state\s*code|tax|amount|rupees|vehicle|e-?way|irn|ack|po\s*no|order\s*no|challan|lr\s*no|page)\b/i;
+const LITE_BILL_SKIP = /\b(invoice|inv\.?\s*no|bill\s*no|gstin|gst\s*no|cgst|sgst|igst|cess|hsn\/sac|total|sub\s*total|round|phone|mobile|date|dated|bank|ifsc|a\/c|account|pin\s*code|pincode|state\s*code|tax|amount|rupees|vehicle|e-?way|irn|ack|po\s*no|order\s*no|challan|lr\s*no|page)\b/i;
 function billRead(fromFileItems) {
   const B = S.bill; let items;
   if (fromFileItems) items = fromFileItems;
@@ -1164,7 +1233,7 @@ function settingsPage() {
   return header('Settings', true) + `<div class="card"><label>Firm / godown name</label><input id="stFirm" class="inp" maxlength="50" value="${esc(S.settings.firm || '')}">
     <label>Skip word (lines with this word are not lessed from pasted messages)</label><input id="stSkip" class="inp" maxlength="12" value="${esc(skipWord())}">
     <button class="big green" onclick="saveSettings()">Save</button></div>
-    <div class="card"><b>Download</b><button class="wide2" onclick="exportStock()">${ic('down')} Stock list (CSV, opens in Excel)</button></div>
+    <div class="card"><h3>Backup</h3><p class="small muted">Poora stock (rack-wise) Excel mein. Hafte mein ek baar download karke rakh lein.</p><button class="ghost" onclick="exportStock()">${ic('down')} Stock list download</button></div>
     ${S.B.kind === 'demo' ? `<div class="card"><b>Demo</b><p class="small muted">Demo data is only on this device.</p><button class="ghost" onclick="if(confirm('Delete all demo data?')){S.B.reset();location.reload()}">Reset demo data</button> <button class="ghost" onclick="leaveDemo()">Leave demo</button></div>` : ''}`;
 }
 async function saveSettings() {
@@ -1185,7 +1254,7 @@ function uploadPage() {
   const I = S.imp;
   return header('Upload stock', true) + `<div class="card"><p class="small">Excel (.xlsx) or CSV with columns <b>Code, Finish, Thickness, Rack, Qty</b> — <b>or</b> Tally Stock Summary exported to Excel (<b>Particulars</b> + <b>Quantity</b>). Rack empty → <b>TBD</b>.</p>
     <button class="ghost" onclick="download('stock-template.csv','Code,Finish,Thickness,Rack,Qty\\n618,UL,1 mm,R12,10\\n715,MT,0.72 mm,T1,60\\n')">${ic('down')} Template</button>
-    <label>Choose file</label><input type="file" class="inp" accept=".xlsx,.csv,.txt" onchange="impFile(this)"></div>
+    <label class="ghost filebtn wfile">${ic('upload')} Choose Excel / CSV file<input type="file" accept=".xlsx,.csv,.txt" onchange="impFile(this)" hidden></label></div>
     ${I && I.err ? `<div class="card warnbox">${esc(I.err)}</div>` : ''}
     ${I && I.rows ? `<div class="card"><b>${esc(I.file)}</b><div class="stats"><div><b>${I.rows.length}</b><span>rows</span></div><div><b>${fmt(I.rows.reduce((s, r) => s + r.qty, 0))}</b><span>sheets</span></div><div><b class="${I.bad.length ? 'warn' : ''}">${I.bad.length}</b><span>skipped</span></div></div>
       ${I.kind === 'names' ? `<p class="small">Tally names read → code / finish / thickness. Check a few below.</p>` : ''}
