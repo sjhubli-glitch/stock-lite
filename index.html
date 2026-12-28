@@ -490,7 +490,7 @@ function liteDemoBackend() {
 function liteToday(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 /* ================= Stock Lite — screens ================= */
-const LITE_VERSION = 'Lite 2.0';
+const LITE_VERSION = 'Lite 2.1';
 const S = {
   B: null, user: null, me: null, settings: {}, maps: {}, rows: [], items: new Map(), loaded: false,
   view: 'login', busy: false, toast: '', toastBad: false,
@@ -727,7 +727,7 @@ function homePage() {
   </div>
   <div class="menu">
     ${tbd ? row('tbd', 'pin', 'Rack lagana', `${tbd} item${tbd > 1 ? "s" : ""} without rack (TBD)`, 'warnrow') : ''}
-    ${row('today', 'cal', "Today's entries", 'See, print, undo')}
+    ${row('today', 'cal', 'Day report & entries', 'Print for checking, undo')}
     ${isAdmin() ? row('users', 'users', 'Users', 'Staff and view-only logins') + row('upload', 'upload', 'Upload stock', 'Excel or Tally file') + row('settings', 'gear', 'Settings', 'Firm name, backup') : ''}
   </div>
   <p class="ver">${LITE_VERSION}</p>`;
@@ -819,6 +819,7 @@ async function tbdSet(id) {
 }
 
 /* ---------- inward from a bill (paste text or Excel/CSV) ---------- */
+const LITE_BILL_SKIP = /\b(invoice|inv\.?\s*no|bill\s*no|gstin|gst\s*no|cgst|sgst|igst|cess|hsn\/sac|total|sub\s*total|round|phone|mobile|ph\.?|tel|date|dated|bank|ifsc|a\/c|account|pin\s*code|pincode|state\s*code|tax|amount|rupees|vehicle|e-?way|irn|ack|po\s*no|order\s*no|challan|lr\s*no|page)\b/i;
 function billRead(fromFileItems) {
   const B = S.bill; let items;
   if (fromFileItems) items = fromFileItems;
@@ -827,7 +828,13 @@ function billRead(fromFileItems) {
     for (const line of String(B.text || '').split('\n')) {
       const l = line.trim(); if (!l) continue;
       const it = aldDParseItem(l, '');
-      if (!it) { if (/\d{2,6}/.test(l) && /[a-z]/i.test(l)) B.unread.push(l); continue; }
+      if (!it) { if (/\d{2,6}/.test(l) && /[a-z]/i.test(l) && !LITE_BILL_SKIP.test(l)) B.unread.push(l); continue; }
+      // a bill has many number lines (invoice no., GSTIN, phone, totals): take a line only if it has a unit (pcs/sheets/nos)
+      // or its code is already in our stock and it is not a header/total line
+      const hasUnit = /\d\s*[-.]?\s*(?:sheets?|shts?|sht|pcs?|nos)\b/i.test(l);
+      const known = S.rows.some(r => liteCodeKey(r.code) === liteCodeKey(it.code));
+      if (LITE_BILL_SKIP.test(l)) continue;          // total / tax / invoice / bank lines are never items
+      if (!hasUnit && !known) continue;
       const p = liteParseName(l) || {};
       items.push({ code: liteNorm(it.code), finish: p.finish && p.finish !== 'NA' ? p.finish : (it.finish || 'NA'), thickness: it.thick ? liteThick(it.thick) : (p.thickness || '1 mm'), qty: it.qty, rack: '', name: l });
     }
@@ -835,12 +842,43 @@ function billRead(fromFileItems) {
   B.lines = items.map(x => { const it = S.items.get(itemKey(x.code, x.finish, x.thickness)); return { ...x, exists: !!it, rack: x.rack && x.rack !== LITE_TBD ? x.rack : (it && it.racks[0] && it.racks[0].rack !== LITE_TBD ? it.racks[0].rack : LITE_TBD) }; });
   render();
 }
-async function billFile(inp) { const f = inp.files && inp.files[0]; if (!f) return; try { const t = await liteReadFile(f); S.bill.unread = t.bad.map(b => `Row ${b.row}: ${b.why}`); S.bill.file = f.name; billRead(t.items); } catch (e) { toast('Could not read: ' + (e.message || e), true); } }
+const LITE_PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/pdf.min.mjs';
+const LITE_PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/pdf.worker.min.mjs';
+/* PDF bill → text lines (words on the same height joined left to right) */
+async function liteReadPdf(f) {
+  const pdfjs = await import(LITE_PDFJS);
+  pdfjs.GlobalWorkerOptions.workerSrc = LITE_PDFJS_WORKER;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+  const out = [];
+  for (let p = 1; p <= Math.min(doc.numPages, 30); p++) {
+    const tc = await (await doc.getPage(p)).getTextContent();
+    const rows = [];
+    for (const it of tc.items) {
+      const str = String(it.str || '').trim(); if (!str) continue;
+      const x = it.transform[4], y = it.transform[5], h = Math.abs(it.transform[3]) || 8;
+      let row = rows.find(r => Math.abs(r.y - y) <= Math.max(2, h * 0.4));
+      if (!row) { row = { y, parts: [] }; rows.push(row); }
+      row.parts.push({ x, str });
+    }
+    rows.sort((a, b) => b.y - a.y);
+    for (const r of rows) out.push(r.parts.sort((a, b) => a.x - b.x).map(t => t.str).join(' ').replace(/\s+/g, ' ').trim());
+  }
+  if (!out.join('').trim()) throw new Error('No text in this PDF — it looks like a scanned photo. Add these items with Manual.');
+  return out;
+}
+async function billFile(inp) { const f = inp.files && inp.files[0]; if (!f) return;
+  if (/\.pdf$/i.test(f.name)) {
+    S.busy = true; render();
+    try { const lines = await liteReadPdf(f); S.bill.text = lines.join('\n'); S.bill.file = f.name; S.bill.unread = []; billRead(); if (!S.bill.lines.length) toast('No item lines found in the PDF. Check the text below and add with Manual.', true); }
+    catch (e) { toast(/import|fetch|Failed to/i.test(String(e.message)) ? 'PDF reader needs internet. Check the connection and try again.' : 'Could not read PDF: ' + (e.message || e), true); }
+    S.busy = false; inp.value = ''; render(); return;
+  }
+  try { const t = await liteReadFile(f); S.bill.unread = t.bad.map(b => `Row ${b.row}: ${b.why}`); S.bill.file = f.name; billRead(t.items); } catch (e) { toast('Could not read: ' + (e.message || e), true); } }
 function billPage() {
   const B = S.bill;
-  return `<div class="card"><label>Paste bill lines (from PDF / WhatsApp / Excel)</label><textarea id="bText" class="inp ta" placeholder="e.g.\nMerino 715 MT 0.72mm 10 Pcs\n618 UL 1mm 25 sheets" oninput="S.bill.text=this.value">${esc(B.text)}</textarea>
-    <div class="row2"><label class="ghost filebtn">${ic('file')} Excel / CSV<input type="file" accept=".xlsx,.csv,.txt" onchange="billFile(this)" hidden></label><button class="big dark" onclick="billRead()">Read bill</button></div>
-    <p class="small muted">PDF bill: open it, select all (Ctrl+A), copy, paste here.</p></div>
+  return `<div class="card"><label>Bill lines</label><textarea id="bText" class="inp ta" placeholder="e.g.\nMerino 715 MT 0.72mm 10 Pcs\n618 UL 1mm 25 sheets" oninput="S.bill.text=this.value">${esc(B.text)}</textarea>
+    <div class="row2"><label class="ghost filebtn">${ic('file')} PDF / Excel<input type="file" accept=".pdf,.xlsx,.csv,.txt" onchange="billFile(this)" hidden></label><button class="big dark" onclick="billRead()">Read bill</button></div>
+    <p class="small muted">Bill PDF ya Excel seedha chunein — ya bill ki lines yahan paste karein.</p></div>
     ${B.lines ? `<div class="card"><div class="lh"><b>${B.lines.length} items${B.file ? ' · ' + esc(B.file) : ''}</b><span class="plus">+${fmt(B.lines.reduce((s, l) => s + (num(l.qty) || 0), 0))}</span></div>
       ${B.lines.map((l, i) => `<div class="bl"><div class="blt"><span><b>${esc(l.code)} ${esc(l.finish)}</b> ${esc(l.thickness)} ${l.exists ? '' : '<span class="tag sh">new item</span>'}</span><button class="x" onclick="S.bill.lines.splice(${i},1);render()">✕</button></div>
         ${l.name ? `<div class="small muted">${esc(l.name)}</div>` : ''}
@@ -1047,7 +1085,7 @@ function todayPage() {
       ${canUndo(m) ? `<button class="ghost sm" onclick="doUndo('${esc(m.id)}')">${ic('undo')} Undo</button>` : ''}</div>`; }).join('');
   const less = (L || []).filter(m => m.type === 'LESS' && !m.undone).reduce((s, m) => s + m.lines.reduce((a, l) => a - l.delta, 0), 0);
   const inw = (L || []).filter(m => m.type === 'IN' && !m.undone).reduce((s, m) => s + m.lines.reduce((a, l) => a + l.delta, 0), 0);
-  return header("Entries", true) + `<div class="card row2"><input id="tDay" class="inp" type="date" min="${minDay()}" max="${liteToday()}" value="${esc(T.day)}" onchange="S.today.day=this.value;loadToday()"><button class="ghost" onclick="printDay()" ${L && L.length ? '' : 'disabled'}>${ic('print')} Print</button></div>
+  return header('Day report', true) + `<div class="card row2"><input id="tDay" class="inp" type="date" min="${minDay()}" max="${liteToday()}" value="${esc(T.day)}" onchange="S.today.day=this.value;loadToday()"><button class="ghost" onclick="printDay()" ${L && L.length ? '' : 'disabled'}>${ic('print')} Print day report</button></div>
    <div class="stats"><div><b class="plus">+${fmt(inw)}</b><span>inward</span></div><div><b class="minus">−${fmt(less)}</b><span>less</span></div><div><b>${L ? L.length : '…'}</b><span>entries</span></div></div>${body}`;
 }
 async function doUndo(id) {
@@ -1057,14 +1095,41 @@ async function doUndo(id) {
   try { await S.B.undo(m, { uid: S.me.uid, name: S.me.name }); toast('Undone'); } catch (e) { toast(e.message || String(e), true); }
   S.busy = false; loadToday();
 }
+function dayReportHtml(T, L) {
+  const ok = L.filter(m => !m.undone && m.type !== 'UNDO' && m.type !== 'IMPORT').sort((a, b) => a.at - b.at);
+  const undone = L.filter(m => m.undone).length;
+  const it = l => `<b>${esc(l.code)} ${esc(l.finish)}</b> <span class="t">${esc(l.thickness)}</span>`;
+  const box = '<td class="ck"></td>';
+  const sum = (arr, sign) => arr.reduce((s, m) => s + m.lines.reduce((a, l) => a + sign * l.delta, 0), 0);
+  // less — party-wise
+  const less = ok.filter(m => m.type === 'LESS'); const byParty = new Map();
+  for (const m of less) for (const l of m.lines) { const p = l.party || m.note || '—'; if (!byParty.has(p)) byParty.set(p, []); byParty.get(p).push({ l, m }); }
+  const lessHtml = [...byParty.entries()].map(([p, rows]) => `<tr class="grp"><td colspan="5">${esc(p)} <span class="t">· ${fmt(rows.reduce((s, x) => s - x.l.delta, 0))} sheets</span></td></tr>` + rows.map(({ l, m }) => `<tr><td>${it(l)}</td><td>${esc(l.rack)}</td><td class="n">${fmt(-l.delta)}</td><td class="t">${tm(m.at)} · ${esc(m.byName || '')}</td>${box}</tr>`).join('')).join('');
+  const inw = ok.filter(m => m.type === 'IN');
+  const inHtml = inw.map(m => `<tr class="grp"><td colspan="5">${esc(m.note || 'Inward')} <span class="t">· ${tm(m.at)} · ${esc(m.byName || '')}</span></td></tr>` + m.lines.map(l => `<tr><td>${it(l)}</td><td>${esc(l.rack)}</td><td class="n">${fmt(l.delta)}</td><td></td>${box}</tr>`).join('')).join('');
+  const sh = ok.filter(m => m.type === 'SHIFT');
+  const shHtml = sh.map(m => { const a = m.lines.find(l => l.delta < 0) || m.lines[0], b2 = m.lines.find(l => l.delta > 0) || m.lines[1]; return `<tr><td>${it(a)}</td><td>${esc(a.rack)} → ${esc(b2.rack)}</td><td class="n">${fmt(Math.abs(a.delta))}</td><td class="t">${tm(m.at)} · ${esc(m.byName || '')}</td>${box}</tr>`; }).join('');
+  const head = '<tr><th>Item</th><th>Rack</th><th class="n">Qty</th><th>Time · by</th><th class="ck">✓</th></tr>';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Day report ${esc(T.day)}</title><style>
+    *{box-sizing:border-box}body{font:12.5px/1.35 Arial,sans-serif;color:#111;margin:14mm 12mm}h1{font-size:18px;margin:0}h2{font-size:14px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #111}
+    .sub{color:#444;margin:2px 0 10px}.sum{display:flex;gap:10px;margin:8px 0}.sum div{border:1px solid #999;border-radius:6px;padding:6px 12px}.sum b{font-size:16px}
+    table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:5px 6px;text-align:left;vertical-align:top}th{background:#eee;font-size:11.5px}
+    .n{text-align:right;width:56px}.ck{width:34px}.t{color:#555;font-size:11px}tr{break-inside:avoid}.grp td{background:#f4f4f4;font-weight:700}
+    .sign{display:flex;justify-content:space-between;margin-top:28px}.sign div{width:45%;border-top:1px solid #111;padding-top:4px}@media print{body{margin:8mm}}</style></head><body>
+    <h1>${esc(S.settings.firm || S.coName || 'Stock Lite')} — Day report</h1>
+    <div class="sub">${esc(dayLabel(T.day))} · printed ${esc(new Date().toLocaleString('en-IN'))} by ${esc(S.me.name)}${undone ? ` · ${undone} undone entr${undone > 1 ? 'ies' : 'y'} not shown` : ''}</div>
+    <div class="sum"><div>Less <b>−${fmt(sum(less, -1))}</b></div><div>Inward <b>+${fmt(sum(inw, 1))}</b></div><div>Rack shift <b>${sh.length}</b></div></div>
+    ${less.length ? `<h2>Less — maal gaya (party-wise)</h2><table>${head}${lessHtml}</table>` : ''}
+    ${inw.length ? `<h2>Inward — maal aaya</h2><table>${head}${inHtml}</table>` : ''}
+    ${sh.length ? `<h2>Rack shift</h2><table>${head}${shHtml}</table>` : ''}
+    ${!ok.length ? '<p>No entries on this day.</p>' : ''}
+    <div class="sign"><div>Checked by (name)</div><div>Sign / date</div></div>
+    <script>setTimeout(()=>print(),300)<\/script></body></html>`;
+}
 function printDay() {
-  const T = S.today, L = (T.list || []).filter(m => !m.undone && m.type !== 'UNDO' && m.type !== 'IMPORT').sort((a, b) => a.at - b.at);
-  const rows = L.flatMap(m => (m.lines || []).map(l => `<tr><td>${tm(m.at)}</td><td>${esc((TYPE[m.type] || [m.type])[0])}</td><td>${esc(l.party || m.note || '')}</td><td><b>${esc(l.code)} ${esc(l.finish)}</b> ${esc(l.thickness)}</td><td>${esc(l.rack)}</td><td style="text-align:right"><b>${l.delta < 0 ? '−' : '+'}${fmt(Math.abs(l.delta))}</b></td><td>${esc(m.byName || '')}</td><td style="width:40px"></td></tr>`)).join('');
+  const T = S.today; const html = dayReportHtml(T, T.list || []);
   const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print.', true);
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Stock entries ${esc(T.day)}</title><style>body{font:13px Arial;margin:16px}h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{border:1px solid #999;padding:5px 6px;text-align:left}th{background:#eee}tr{break-inside:avoid}</style></head><body>
-   <h2>${esc(S.settings.firm || 'Stock Lite')} — entries ${esc(dayLabel(T.day))}</h2><div>Printed ${new Date().toLocaleString('en-IN')} by ${esc(S.me.name)} · tick ✓ after checking</div>
-   <table><thead><tr><th>Time</th><th>Type</th><th>Party / note</th><th>Item</th><th>Rack</th><th>Qty</th><th>By</th><th>✓</th></tr></thead><tbody>${rows}</tbody></table><script>setTimeout(()=>print(),300)<\/script></body></html>`);
-  w.document.close();
+  w.document.write(html); w.document.close();
 }
 
 /* ---------- users (admin) ---------- */
