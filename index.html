@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17324d">
+<title>Stock Lite</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#eef2f5;color:#14212b;font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+#app{max-width:560px;margin:0 auto;padding:10px 12px 90px}
+button{font:inherit;cursor:pointer;color:inherit}
+button:disabled{opacity:.45;cursor:not-allowed}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 12px;min-height:48px}
+.t-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.t-txt{min-width:0}.t-txt b{display:block;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-txt span{display:block;font-size:12.5px;color:#5b6b78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{width:44px;height:44px;flex:0 0 44px;border-radius:12px;border:1.5px solid #c4d0d9;background:#fff;font-size:22px;font-weight:700}
+.card{background:#fff;border:1px solid #d9e2e9;border-radius:14px;padding:12px;margin:0 0 10px}
+.center{text-align:center}.muted{color:#5b6b78}.small{font-size:13px}
+label{display:block;font-size:13.5px;font-weight:600;color:#3b4b57;margin:10px 0 4px}
+.inp{display:block;width:100%;height:48px;border:1.5px solid #c4d0d9;border-radius:10px;padding:0 12px;font:inherit;background:#fff;color:#14212b}
+.inp:focus{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px #0f766e22}
+.big-inp{height:54px;font-size:20px;font-weight:700}
+.sm-inp{height:42px;font-size:16px}
+.ta{height:150px;padding:10px 12px;resize:vertical;font-size:14px;line-height:1.35}
+.ro{display:flex;align-items:center;background:#f3f6f8;color:#3b4b57;font-size:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.big{display:block;width:100%;height:54px;margin-top:12px;border:0;border-radius:12px;background:#0f766e;color:#fff;font-size:18px;font-weight:800}
+.big.green{background:#0f766e}.big.red{background:#b42318}.big.blue{background:#1d4ed8}.big.dark{background:#17324d}
+.row2 .big{margin-top:0}
+.ghost{height:48px;padding:0 14px;border:1.5px solid #c4d0d9;border-radius:10px;background:#fff;font-weight:700;font-size:15px}
+.ghost.sm{height:38px;font-size:14px;padding:0 12px;margin-top:6px}
+.login{padding-top:8vh}.brand{font-size:30px;font-weight:900;text-align:center;margin-bottom:4px}.login>p{text-align:center;margin:0 0 14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.stats>div{background:#fff;border:1px solid #d9e2e9;border-radius:12px;padding:8px 4px;text-align:center;min-width:0}
+.stats b{display:block;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stats span{display:block;font-size:12px;color:#5b6b78}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.tile{height:124px;border:0;border-radius:16px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px}
+.tile i{font-style:normal;font-size:34px;line-height:1;font-weight:900;color:#fff}.tile b{font-size:20px}.tile span{font-size:13px;opacity:.88}
+.t-search{background:#17324d}.t-in{background:#0f766e}.t-out{background:#b42318}.t-shift{background:#1d4ed8}
+.wide{display:block;width:100%;height:56px;border:1.5px solid #c4d0d9;border-radius:14px;background:#fff;font-size:17px;font-weight:800;margin-bottom:10px}
+.adm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.wide2{display:block;width:100%;min-height:50px;border:1.5px solid #c4d0d9;border-radius:12px;background:#fff;font-size:14.5px;font-weight:700;padding:4px 6px;margin-top:6px}
+.ver{text-align:center;font-size:12px;color:#8a99a5;margin-top:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+.chip{min-height:52px;min-width:96px;max-width:100%;padding:6px 12px;border:1.5px solid #c4d0d9;border-radius:12px;background:#fff;text-align:left;display:flex;flex-direction:column;justify-content:center}
+.chip b{font-size:16px;white-space:nowrap}.chip span{font-size:12px;color:#5b6b78;white-space:nowrap}
+.chip.sm{min-height:42px;min-width:64px;font-weight:700;align-items:center;justify-content:center}
+.chip.on{border-color:#0f766e;background:#e6f4f1;box-shadow:0 0 0 2px #0f766e55}
+.chip.new{border-style:dashed}
+.ih{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:baseline}
+.ih b{font-size:18px}.ih span{font-size:13px;color:#5b6b78}.ih em{font-style:normal;font-size:20px;font-weight:900;color:#0f766e;min-width:44px;text-align:right}
+.racks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.racks span{background:#f1f5f8;border:1px solid #dbe3ea;border-radius:8px;padding:4px 9px;font-size:14px}
+.rk{border:1px solid #d9e2e9;border-radius:10px;overflow:hidden;margin-top:10px}
+.rkh,.rkr{display:grid;grid-template-columns:1fr 80px 110px;gap:8px;align-items:center;padding:6px 10px}
+.rkh{background:#f3f6f8;font-size:12.5px;font-weight:700;color:#5b6b78}.rkr{border-top:1px solid #e6ecf1}
+.rkr span{text-align:right}
+.lh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.lh span{font-weight:900}
+.li,.li2{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #edf1f4}
+.li2{grid-template-columns:1fr auto}.li2 em{font-style:normal;color:#5b6b78}
+.li em,.plt em{font-style:normal;font-weight:900;white-space:nowrap}
+.x{width:36px;height:36px;border:1px solid #d9e2e9;border-radius:8px;background:#fff;font-weight:700}
+.plus{color:#0f766e}.minus{color:#b42318}.warn{color:#b45309}.ok{color:#b42318}.bad{color:#6b7280}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.tabs button{height:50px;border:1.5px solid #c4d0d9;border-radius:12px;background:#fff;font-weight:800;font-size:15.5px}
+.tabs button.on{background:#17324d;border-color:#17324d;color:#fff}
+.party>b{display:block;font-size:16px;margin-bottom:2px}
+.pl{padding:8px 0;border-top:1px solid #edf1f4}.pl.dim{opacity:.55}
+.plt{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
+.pl select{margin-top:6px}
+.tick{display:flex;gap:8px;align-items:center;font-weight:500;margin:8px 0 0}.tick input{width:20px;height:20px}
+.warnbox{background:#fff7ed;border-color:#fed7aa}
+details summary{cursor:pointer;padding:4px 0}
+.sticky{position:sticky;bottom:8px;z-index:5}.sticky .big{box-shadow:0 6px 18px #0003}
+.mv .mvh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mv.dim{opacity:.55}
+.tag{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:2px 7px;background:#eef2f5}
+.tag.in{background:#dcfce7;color:#166534}.tag.out{background:#fee2e2;color:#991b1b}.tag.sh{background:#dbeafe;color:#1e40af}.tag.un{background:#e5e7eb;color:#374151}
+.urow{display:flex;justify-content:space-between;align-items:center;gap:8px}.urow.dim{opacity:.6}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(140%);max-width:92%;background:#14532d;color:#fff;padding:12px 16px;border-radius:12px;font-weight:700;transition:transform .25s;z-index:50;box-shadow:0 8px 20px #0004}
+.toast.bad{background:#991b1b}.toast.show{transform:translateX(-50%) translateY(0)}
+@media (max-width:380px){.tile{height:110px}.adm{grid-template-columns:1fr 1fr}.rkh,.rkr{grid-template-columns:1fr 64px 96px}}
+.wide.tbd{background:#fff7ed;border-color:#f59e0b;color:#92400e}
+.tbr{display:grid;grid-template-columns:1fr 90px 56px;gap:8px;margin-top:8px}.tbr .big{margin:0;height:48px}
+.pv{max-height:320px;overflow:auto;border:1px solid #e6ecf1;border-radius:8px;padding:4px 8px}.pvr{padding:5px 0;border-bottom:1px solid #f0f3f6;font-size:14px}.pvr span{display:block}
+.bl{padding:10px 0;border-top:1px solid #edf1f4}.blt{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}.bl .row2 label{margin-top:4px}
+.filebtn{display:flex;align-items:center;justify-content:center;margin:0;cursor:pointer}
+</style>
+</head><body><div id="app"></div>
+<script>
+/* Leave null on Firebase Hosting: the app reads its own project settings from /__/firebase/init.json. */
+window.LITE_FIREBASE_CONFIG = window.LITE_FIREBASE_CONFIG || null;
+var ALD_D_STOP={MM:1,NOS:1,NO:1,PCS:1,PC:1,SHT:1,SHTS:1,SHEET:1,H:1,X:1,TO:1,OF:1,AND:1,SET:1,THE:1,FOR:1,WITH:1};
+function aldDClean(s){return String(s||'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\u00a0/g,' ')}
+function aldDParseChat(text){
+  var lines=aldDClean(text).replace(/\r/g,'').split('\n');var msgs=[],cur=null;
+  var H1=/^\s*\[?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4}),?\s+(\d{1,2}:\d{2})(?::\d{2})?\s*([ap]\.?\s?m\.?)?\]?\s*(?:-\s*)?([^:\n]{1,60}?):\s?(.*)$/i;
+  var H2=/^\s*\[(\d{1,2}:\d{2})(?::\d{2})?\s*([ap]\.?\s?m\.?)?,\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\]\s*([^:\n]{1,60}?):\s?(.*)$/i;
+  var HS=/^\s*\[?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4}),?\s+(\d{1,2}:\d{2})\s*([ap]\.?\s?m\.?)?\]?\s*-\s+/i;
+  for(var i=0;i<lines.length;i++){var raw=lines[i],m,hd=null;
+    if((m=raw.match(H1)))hd={d:m[1],mo:m[2],y:m[3],time:(m[4]+' '+(m[5]||'')).trim(),sender:m[6].trim(),text:m[7]};
+    else if((m=raw.match(H2)))hd={d:m[3],mo:m[4],y:m[5],time:(m[1]+' '+(m[2]||'')).trim(),sender:m[6].trim(),text:m[7]};
+    else if((m=raw.match(HS))){cur={date:'',time:'',sender:'',system:true,lines:[]};msgs.push(cur);continue}
+    if(hd){var y=+hd.y;if(y<100)y+=2000;cur={date:y+'-'+String(hd.mo).padStart(2,'0')+'-'+String(hd.d).padStart(2,'0'),time:hd.time.toLowerCase().replace(/\./g,''),sender:hd.sender,lines:[hd.text]};msgs.push(cur);continue}
+    if(!cur){cur={date:'',time:'',sender:'',lines:[]};msgs.push(cur)}
+    cur.lines.push(raw)}
+  return msgs.filter(function(x){return !x.system})}
+/* one line → {code, finish, thick, qty, rdc} or null */
+function aldDParseItem(line,skipWord){
+  var t=' '+aldDClean(line).replace(/\*/g,' ')+' ';
+  var sw=String(skipWord||'RDC').trim();var rdc=false;
+  if(sw){var re=new RegExp('(^|[^A-Za-z])'+sw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z])','i');if(re.test(t)){rdc=true;t=t.replace(new RegExp(sw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'ig'),' ')}}
+  var sep=false;t=t.replace(/(^|[^a-z])(sep[a-z0-9]{0,6}\s*rolls?|alag\s*rolls?|extra\s*rolls?|rolls?)(?![a-z])/ig,function(m,p){sep=true;return p+' '});
+  t=t.replace(/\(\s*h\s*\)/ig,' ').replace(/_/g,' ').replace(/(^|[^A-Za-z0-9])O(\d{3,5})(?=\D)/g,'$10$2');
+  var thick='';
+  t=t.replace(/\(?\s*(\d?\.\d{1,2}|1|1\.0)\s*mm\s*\)?/i,function(m,a){thick=a;return ' '});
+  if(!thick)t=t.replace(/\(\s*(0?\.\d{2})\s*\)/,function(m,a){thick=a;return ' '});
+  if(!thick)t=t.replace(/(^|[\s(\-])(0?\.\d{2})(?=[\s)\-]|$)/,function(m,p,a){thick=a;return p+' '});
+  var qty=null;
+  t=t.replace(/(\d{1,4})\s*[-.]?\s*(?:sheets?|shts?|sht|pcs|pc|nos)\b\.?/i,function(m,a){qty=+a;return ' '});
+  t=t.replace(/(\d)([A-Za-z])/g,'$1 $2').replace(/([A-Za-z]{2,})(\d)/g,'$1 $2');
+  var toks=t.split(/[\s\-–—:,.()=x×+\/]+/).filter(Boolean);
+  var code='',ci=-1,fin='';
+  for(var i=0;i<toks.length;i++)if(/^\d{2,6}$/.test(toks[i])){code=toks[i];ci=i;break}
+  if(!code)return null;
+  if(qty===null){for(var j=toks.length-1;j>ci;j--)if(/^\d{1,4}$/.test(toks[j])){qty=+toks[j];break}}
+  if(qty===null||!(qty>0))return null;
+  for(var k=0;k<toks.length;k++){var w=toks[k].toUpperCase();if(/^[A-Z][A-Z0-9]{0,3}$/.test(w)&&!ALD_D_STOP[w]&&/^[A-Z]{1,4}\d?$/.test(w)){fin=w;break}}
+  return {code:code,finish:fin,thick:thick?String(parseFloat(thick)):'',qty:qty,rdc:rdc,sepRoll:sep}}
+function aldDIsFrom(line){var l=aldDClean(line).replace(/\*/g,'').trim();return /^from\s+\S/i.test(l)&&!/^from\s+hubli\b/i.test(l)}
+/* message → {party, items:[...], unread:[...], from:'line'} */
+function aldDReadMessage(msg,skipWord){
+  var lines=msg.lines.map(function(l){return aldDClean(l).replace(/<\s*this message was edited\s*>/ig,'').replace(/\*/g,'').trim()});
+  var whole=lines.join(' ').trim();
+  if(!whole||/^(this message was deleted|you deleted this message|<media omitted>|null|.*\(file attached\))$/i.test(whole))return {deleted:true,party:'',items:[],unread:[],from:''};
+  var out={party:'',items:[],unread:[],from:'',lines:lines.filter(Boolean),cancel:/(^|[^a-z])cancel(l?ed)?([^a-z]|$)|❌|🚫|✖/i.test(whole)};
+  for(var i=0;i<lines.length;i++){var l=lines[i];if(!l)continue;
+    if(aldDIsFrom(l)){out.from=l;continue}
+    var it=aldDParseItem(l,skipWord);
+    if(it){it.text=l;out.items.push(it);continue}
+    if(/\d/.test(l)&&/(sheets?|shts?|pcs|nos)\b/i.test(l)){out.unread.push(l);continue}
+    if(/^(❌|🚫|✖|\s)*cancel(l?ed)?\b[\s.!:-]*$/i.test(l))continue;
+    if(!out.party&&!out.items.length)out.party=l.replace(/\(\s*h\s*\)/ig,'').replace(/\s+/g,' ').trim().slice(0,70)}
+  /* "Separate roll 715 10": no finish/thickness → take them from the earlier line with the same code (extra sheets, counted too) */
+  out.items.forEach(function(it,k){if(it.finish&&it.thick)return;for(var j=k-1;j>=0;j--){var p=out.items[j];if(aldDNum(p.code)===aldDNum(it.code)){if(!it.finish)it.finish=p.finish;if(!it.thick)it.thick=p.thick;break}}});
+  return out}
+/* match one parsed item against the stock list.
+   rows: active stock rows; freeOf(row)→free sheets now (reserved already taken out); used: Map rowId→sheets already planned */
+function aldDNum(c){return String(c||'').replace(/^0+(?=\d)/,'')}
+function aldDSku(r){return [r.code,r.thickness,r.finish].map(function(x){return String(x||'').trim().toUpperCase()}).join('|')}
+function aldDResolve(it,rows,freeOf,used){
+  var cand=rows.filter(function(r){return aldDNum(r.code)===aldDNum(it.code)});
+  if(!cand.length)return {status:'notfound',why:'Code '+it.code+' is not in the stock list'};
+  var all={};cand.forEach(function(r){all[aldDSku(r)]=r});
+  var options=Object.keys(all).map(function(k){var rs=cand.filter(function(r){return aldDSku(r)===k});return {key:k,code:rs[0].code,finish:rs[0].finish,thickness:rs[0].thickness,free:rs.reduce(function(s,r){return s+Math.max(0,freeOf(r)-(used.get(r.id)||0))},0)}});
+  var byT=it.thick?cand.filter(function(r){var v=parseFloat(String(r.thickness).replace(/[^0-9.]/g,''));return !isNaN(v)&&Math.abs(v-parseFloat(it.thick))<0.001}):cand;
+  if(it.thick&&!byT.length)return {status:'ask',why:'No '+it.thick+' mm of '+it.code+' in the stock list — choose or leave',options:options};
+  var byF=it.finish?byT.filter(function(r){return String(r.finish).toUpperCase()===it.finish}):byT;
+  if(it.finish&&!byF.length)byF=byT.filter(function(r){return String(r.finish).toUpperCase().indexOf(it.finish)===0});
+  var skus={};(byF.length?byF:[]).forEach(function(r){skus[aldDSku(r)]=r});var keys=Object.keys(skus);
+  if(keys.length!==1){
+    if(!keys.length&&!it.finish&&options.length===1)keys=[options[0].key];
+    else return {status:'ask',why:keys.length?'More than one item — choose finish / thickness':'Finish '+(it.finish||'?')+' not found for '+it.code,options:options}}
+  return aldDTake(keys[0],it.qty,cand,freeOf,used,options)}
+function aldDTake(key,qty,cand,freeOf,used,options){
+  var rs=cand.filter(function(r){return aldDSku(r)===key});
+  var opts=rs.map(function(r){return {r:r,a:Math.max(0,freeOf(r)-(used.get(r.id)||0))}}).filter(function(x){return x.a>0}).sort(function(a,b){return b.a-a.a||String(a.r.rack).localeCompare(String(b.r.rack),undefined,{numeric:true})});
+  var free=opts.reduce(function(s,x){return s+x.a},0);var base={key:key,item:rs[0],free:free,options:options};
+  if(free<=0)return Object.assign(base,{status:'nostock',why:'No free stock'});
+  var take=Math.min(qty,free),left=take,lines=[];
+  for(var i=0;i<opts.length&&left>0;i++){var q=Math.min(left,opts[i].a);lines.push({r:opts[i].r,q:q});left-=q}
+  if(qty>free)return Object.assign(base,{status:'short',why:'Only '+free+' free',lines:lines});
+  lines.forEach(function(l){used.set(l.r.id,(used.get(l.r.id)||0)+l.q)});
+  return Object.assign(base,{status:'ok',lines:lines})}
+
+
+function aldTParseCsv(text){const out=[];let row=[],cell='',q=false;text=String(text).replace(/^﻿/,'');
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c;continue}
+    if(c==='"')q=true;else if(c===','||c==='\t'){row.push(cell);cell=''}else if(c==='\n'){row.push(cell);out.push(row);row=[];cell=''}else if(c!=='\r')cell+=c}
+  if(cell!==''||row.length){row.push(cell);out.push(row)}return out}
+
+async function aldTUnzip(buf){const dv=new DataView(buf),u8=new Uint8Array(buf);let eocd=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--)if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}
+  if(eocd<0)throw new Error('not a valid .xlsx file');
+  const count=dv.getUint16(eocd+10,true);let p=dv.getUint32(eocd+16,true);const files={};
+  for(let k=0;k<count;k++){if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nlen=dv.getUint16(p+28,true),elen=dv.getUint16(p+30,true),clen=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nlen));p+=46+nlen+elen+clen;
+    files[name]=async()=>{const ln=dv.getUint16(off+26,true),le=dv.getUint16(off+28,true);const data=u8.subarray(off+30+ln+le,off+30+ln+le+csize);
+      if(method===0)return new TextDecoder().decode(data);
+      const s=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return await new Response(s).text()}}
+  return files}
+async function aldTReadXlsx(buf){const z=await aldTUnzip(buf);const P=new DOMParser();const xml=t=>P.parseFromString(t,'application/xml');
+  let sheetPath='xl/worksheets/sheet1.xml';
+  try{const wb=xml(await z['xl/workbook.xml']());const first=wb.getElementsByTagName('sheet')[0];const rid=first&&(first.getAttribute('r:id')||first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'));
+    if(rid&&z['xl/_rels/workbook.xml.rels']){const rels=xml(await z['xl/_rels/workbook.xml.rels']());for(const r of rels.getElementsByTagName('Relationship'))if(r.getAttribute('Id')===rid){let t=r.getAttribute('Target');t=t.replace(/^\//,'');sheetPath=t.startsWith('xl/')?t:'xl/'+t}}}catch(_){}
+  if(!z[sheetPath]){const k=Object.keys(z).find(n=>/^xl\/worksheets\/[^/]+\.xml$/.test(n));if(!k)throw new Error('no sheet found in the file');sheetPath=k}
+  const shared=[];if(z['xl/sharedStrings.xml']){const ss=xml(await z['xl/sharedStrings.xml']());for(const si of ss.getElementsByTagName('si'))shared.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''))}
+  const sh=xml(await z[sheetPath]());const out=[];
+  const colIdx=ref=>{const m=/^([A-Z]+)/.exec(ref||'');if(!m)return -1;let n=0;for(const ch of m[1])n=n*26+ch.charCodeAt(0)-64;return n-1};
+  for(const r of sh.getElementsByTagName('row')){const ri=Number(r.getAttribute('r'))-1;const row=[];let auto=0;
+    for(const c of r.getElementsByTagName('c')){let ci=colIdx(c.getAttribute('r'));if(ci<0)ci=auto;auto=ci+1;const t=c.getAttribute('t');const v=c.getElementsByTagName('v')[0];let val='';
+      if(t==='s')val=shared[Number(v?.textContent)]??'';else if(t==='inlineStr')val=[...c.getElementsByTagName('t')].map(x=>x.textContent).join('');else val=v?v.textContent:'';
+      row[ci]=val}
+    for(let i=0;i<row.length;i++)if(row[i]===undefined)row[i]='';
+    out[ri>=0?ri:out.length]=row}
+  for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
+
+/* ================= Stock Lite — data layer =================
+   Stock is kept in 20 "shard" documents (shards/s00 … s19). Each shard holds a map
+   rowKey → [code, finish, thickness, rack, qty]. A code always lives in the same shard,
+   so one entry touches 1–2 documents. Every change is one transaction: shard(s) + one
+   "moves" document (the history line). Free-tier friendly: opening the app = ~20 reads. */
+const LITE_SHARDS = 20;
+const LITE_ID_DOMAIN = 'stock.lite';
+
+function liteNorm(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toUpperCase(); }
+function liteThick(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  const m = s.replace(',', '.').match(/^(\d*\.?\d+)\s*(mm)?$/i);
+  return m ? (parseFloat(m[1]) + ' mm') : liteNorm(s);
+}
+function liteCodeKey(c) { return liteNorm(c).replace(/^0+(?=\d)/, ''); }
+function liteShard(code) {
+  const k = liteCodeKey(code); let h = 2166136261;
+  for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return 's' + String(h % LITE_SHARDS).padStart(2, '0');
+}
+function liteRowKey(code, finish, thick, rack) {
+  return [liteCodeKey(code), liteNorm(finish), liteThick(thick), liteNorm(rack)].join('~').replace(/[.\/#$\[\]*`]/g, ',');
+}
+function liteLoginEmail(id) {
+  const s = String(id || '').trim().toLowerCase();
+  if (s.includes('@')) return s;
+  return s.replace(/[^a-z0-9]/g, '') + '@' + LITE_ID_DOMAIN;
+}
+/* apply ±qty lines to shard maps {sid:{rowKey:[...]}}; returns an error text or '' */
+function liteApplyLines(maps, lines) {
+  for (const l of lines) {
+    const sid = liteShard(l.code), key = liteRowKey(l.code, l.finish, l.thickness, l.rack);
+    const m = maps[sid] || (maps[sid] = {});
+    const cur = m[key] ? Number(m[key][4]) || 0 : 0;
+    const next = cur + Number(l.delta);
+    if (next < -0.0001) return `Only ${cur} left of ${l.code} ${l.finish} ${l.thickness} in rack ${l.rack}. Refresh and try again.`;
+    if (next <= 0.0001) delete m[key];
+    else m[key] = [String(l.code).trim().toUpperCase(), liteNorm(l.finish), liteThick(l.thickness), liteNorm(l.rack), Math.round(next * 1000) / 1000];
+  }
+  return '';
+}
+function liteShardsOf(lines) { return [...new Set(lines.map(l => liteShard(l.code)))]; }
+function liteImportMaps(rows) {
+  const maps = {}; for (let i = 0; i < LITE_SHARDS; i++) maps['s' + String(i).padStart(2, '0')] = {};
+  const err = liteApplyLines(maps, rows.map(r => ({ ...r, delta: r.qty })));
+  return { maps, err };
+}
+
+/* ---------- Firebase backend ---------- */
+function liteFirebaseBackend(cfg) {
+  const app = firebase.initializeApp(cfg);
+  const auth = app.auth(), db = app.firestore();
+  try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (_) {}
+  const B = {
+    kind: 'cloud', projectId: cfg.projectId || '',
+    onAuth(cb) { auth.onAuthStateChanged(u => cb(u ? { uid: u.uid, email: u.email } : null)); },
+    async signIn(id, pin) { await auth.signInWithEmailAndPassword(liteLoginEmail(id), String(pin)); },
+    signOut() { return auth.signOut(); },
+    async isSetup() { const d = await db.doc('meta/setup').get(); return d.exists; },
+    async setupFirst(name, id, pin) {
+      const c = await auth.createUserWithEmailAndPassword(liteLoginEmail(id), String(pin));
+      const b = db.batch();
+      b.set(db.doc('users/' + c.user.uid), { name, login: id, role: 'admin', active: true, at: Date.now() });
+      b.set(db.doc('meta/setup'), { at: Date.now(), by: c.user.uid });
+      await b.commit();
+    },
+    async profile(uid) { const d = await db.doc('users/' + uid).get(); return d.exists ? { uid, ...d.data() } : null; },
+    async settings() { const d = await db.doc('meta/settings').get(); return d.exists ? d.data() : {}; },
+    saveSettings(s) { return db.doc('meta/settings').set(s, { merge: true }); },
+    watchStock(cb, onErr) {
+      return db.collection('shards').onSnapshot(qs => { const maps = {}; qs.forEach(d => { maps[d.id] = (d.data() || {}).r || {}; }); cb(maps); }, onErr);
+    },
+    async apply(lines, move) {
+      const mref = db.collection('moves').doc();
+      await db.runTransaction(async tx => {
+        const maps = {}, refs = {};
+        for (const sid of liteShardsOf(lines)) { refs[sid] = db.doc('shards/' + sid); const d = await tx.get(refs[sid]); maps[sid] = { ...((d.exists && d.data().r) || {}) }; }
+        const err = liteApplyLines(maps, lines); if (err) throw new Error(err);
+        for (const sid in refs) tx.set(refs[sid], { r: maps[sid], at: Date.now() });
+        tx.set(mref, { ...move, lines, id: mref.id });
+      });
+      return mref.id;
+    },
+    async undo(m, by) {
+      const lines = m.lines.map(l => ({ ...l, delta: -l.delta }));
+      const mref = db.collection('moves').doc(), oref = db.doc('moves/' + m.id);
+      await db.runTransaction(async tx => {
+        const o = await tx.get(oref); if (!o.exists || o.data().undone) throw new Error('Already undone.');
+        const maps = {}, refs = {};
+        for (const sid of liteShardsOf(lines)) { refs[sid] = db.doc('shards/' + sid); const d = await tx.get(refs[sid]); maps[sid] = { ...((d.exists && d.data().r) || {}) }; }
+        const err = liteApplyLines(maps, lines); if (err) throw new Error('Cannot undo: ' + err);
+        for (const sid in refs) tx.set(refs[sid], { r: maps[sid], at: Date.now() });
+        tx.update(oref, { undone: true, undoneBy: by.name, undoneAt: Date.now() });
+        tx.set(mref, { type: 'UNDO', day: liteToday(), at: Date.now(), by: by.uid, byName: by.name, note: 'Undo of ' + m.type + (m.note ? ' · ' + m.note : ''), undoOf: m.id, lines, id: mref.id });
+      });
+    },
+    async moves(day) { const qs = await db.collection('moves').where('day', '==', day).get(); const out = []; qs.forEach(d => out.push({ id: d.id, ...d.data() })); return out; },
+    async importStock(rows, replace, by) {
+      const { maps, err } = liteImportMaps(rows); if (err) throw new Error(err);
+      if (!replace) {
+        const cur = await db.collection('shards').get(); const old = {}; cur.forEach(d => { old[d.id] = (d.data() || {}).r || {}; });
+        for (const sid in maps) { const base = { ...(old[sid] || {}) }; const e = liteApplyLines({ [sid]: base }, Object.values(maps[sid]).map(v => ({ code: v[0], finish: v[1], thickness: v[2], rack: v[3], delta: v[4] }))); if (e) throw new Error(e); maps[sid] = base; }
+      }
+      const b = db.batch();
+      for (const sid in maps) b.set(db.doc('shards/' + sid), { r: maps[sid], at: Date.now() });
+      b.set(db.collection('moves').doc(), { type: 'IMPORT', day: liteToday(), at: Date.now(), by: by.uid, byName: by.name, note: (replace ? 'Fresh stock upload' : 'Stock added from file') + ' · ' + rows.length + ' rows', lines: [], count: rows.length });
+      await b.commit();
+    },
+    async users() { const qs = await db.collection('users').get(); const out = []; qs.forEach(d => out.push({ uid: d.id, ...d.data() })); return out; },
+    async addUser(name, id, pin, role) {
+      const name2 = 'lite-add-' + Date.now();
+      const sec = firebase.initializeApp(cfg, name2);
+      try {
+        const c = await sec.auth().createUserWithEmailAndPassword(liteLoginEmail(id), String(pin));
+        await db.doc('users/' + c.user.uid).set({ name, login: id, role, active: true, at: Date.now() });
+        await sec.auth().signOut();
+      } finally { try { await sec.delete(); } catch (_) {} }
+    },
+    setUser(uid, patch) { return db.doc('users/' + uid).update(patch); },
+  };
+  return B;
+}
+
+/* ---------- Demo backend (this phone/computer only, no internet setup) ---------- */
+function liteDemoBackend() {
+  const KEY = 'ald-stock-lite-demo';
+  let st; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { st = null; }
+  if (!st) {
+    st = { shards: {}, moves: [], users: [{ uid: 'demo-admin', name: 'Demo Admin', login: 'admin', pin: '123456', role: 'admin', active: true }], settings: { firm: 'Demo Godown' }, n: 1 };
+    const sample = [['618', 'UL', '1 mm', 'R12', 10], ['618', 'UL', '1 mm', 'R14', 6], ['618', 'SF', '1 mm', 'R12', 8], ['6182', 'UL', '1 mm', 'R3', 5], ['715', 'MT', '0.72 mm', 'T1', 60],
+      ['531', 'EM', '1 mm', 'R7', 12], ['566', 'EM', '1 mm', 'R7', 9], ['4150', 'SF', '1 mm', 'R20', 25], ['708', 'MT', '0.72 mm', 'T2', 15], ['1021', 'SF', '1 mm', 'A1', 30]];
+    liteApplyLines(st.shards, sample.map(r => ({ code: r[0], finish: r[1], thickness: r[2], rack: r[3], delta: r[4] })));
+  }
+  let watcher = null, authCb = null, who = null;
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (_) {} if (watcher) setTimeout(() => watcher(JSON.parse(JSON.stringify(st.shards))), 0); };
+  const B = {
+    kind: 'demo', projectId: 'demo',
+    onAuth(cb) { authCb = cb; setTimeout(() => cb(who), 0); },
+    async signIn(id, pin) {
+      const u = st.users.find(x => String(x.login).toLowerCase() === String(id).trim().toLowerCase());
+      if (!u || String(u.pin) !== String(pin)) { const e = new Error('Wrong login ID or PIN.'); e.code = 'auth/invalid-credential'; throw e; }
+      who = { uid: u.uid, email: liteLoginEmail(u.login) }; authCb && authCb(who);
+    },
+    async signOut() { who = null; authCb && authCb(null); },
+    async isSetup() { return true; },
+    async setupFirst() {},
+    async profile(uid) { const u = st.users.find(x => x.uid === uid); return u ? { ...u } : null; },
+    async settings() { return { ...st.settings }; },
+    async saveSettings(s) { st.settings = { ...st.settings, ...s }; persist(); },
+    watchStock(cb) { watcher = cb; setTimeout(() => cb(JSON.parse(JSON.stringify(st.shards))), 0); return () => { watcher = null; }; },
+    async apply(lines, move) {
+      const maps = JSON.parse(JSON.stringify(st.shards)); const err = liteApplyLines(maps, lines); if (err) throw new Error(err);
+      st.shards = maps; const id = 'm' + (st.n++); st.moves.push({ ...move, lines, id }); persist(); return id;
+    },
+    async undo(m, by) {
+      const o = st.moves.find(x => x.id === m.id); if (!o || o.undone) throw new Error('Already undone.');
+      const lines = m.lines.map(l => ({ ...l, delta: -l.delta }));
+      const maps = JSON.parse(JSON.stringify(st.shards)); const err = liteApplyLines(maps, lines); if (err) throw new Error('Cannot undo: ' + err);
+      st.shards = maps; o.undone = true; o.undoneBy = by.name; o.undoneAt = Date.now();
+      st.moves.push({ type: 'UNDO', day: liteToday(), at: Date.now(), by: by.uid, byName: by.name, note: 'Undo of ' + m.type + (m.note ? ' · ' + m.note : ''), undoOf: m.id, lines, id: 'm' + (st.n++) }); persist();
+    },
+    async moves(day) { return st.moves.filter(m => m.day === day).map(m => ({ ...m })); },
+    async importStock(rows, replace, by) {
+      const { maps, err } = liteImportMaps(rows); if (err) throw new Error(err);
+      if (replace) st.shards = maps;
+      else { const base = JSON.parse(JSON.stringify(st.shards)); const e = liteApplyLines(base, rows.map(r => ({ ...r, delta: r.qty }))); if (e) throw new Error(e); st.shards = base; }
+      st.moves.push({ type: 'IMPORT', day: liteToday(), at: Date.now(), by: by.uid, byName: by.name, note: (replace ? 'Fresh stock upload' : 'Stock added from file') + ' · ' + rows.length + ' rows', lines: [], count: rows.length, id: 'm' + (st.n++) }); persist();
+    },
+    async users() { return st.users.map(u => ({ ...u, pin: undefined })); },
+    async addUser(name, id, pin, role) {
+      if (st.users.some(u => String(u.login).toLowerCase() === String(id).trim().toLowerCase())) throw new Error('This login ID already exists.');
+      st.users.push({ uid: 'u' + (st.n++), name, login: String(id).trim(), pin: String(pin), role, active: true }); persist();
+    },
+    async setUser(uid, patch) { const u = st.users.find(x => x.uid === uid); if (u) Object.assign(u, patch); persist(); },
+    reset() { localStorage.removeItem(KEY); },
+  };
+  return B;
+}
+function liteToday(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+/* ================= Stock Lite — screens ================= */
+const LITE_VERSION = 'Lite 1.1';
+const S = {
+  B: null, user: null, me: null, settings: {}, maps: {}, rows: [], items: new Map(), loaded: false,
+  view: 'login', busy: false, toast: '', toastBad: false,
+  search: { q: '' },
+  inw: { tab: 'manual', code: '', item: '', finish: '', thick: '', rack: '', qty: '', note: '', list: [] },
+  bill: { text: '', lines: null, note: '', unread: [], file: '' },
+  less: { tab: 'manual', code: '', item: '', qty: '', alloc: {}, note: '', list: [] },
+  paste: { day: '', text: '', res: null, pick: {}, on: {}, saved: null },
+  shift: { code: '', item: '', from: '', to: '', qty: '' },
+  today: { day: '', list: null },
+  users: null, imp: null,
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const jsq = s => esc(JSON.stringify(String(s)));
+const num = v => { const n = Number(String(v == null ? '' : v).replace(/,/g, '').trim()); return Number.isFinite(n) ? n : NaN; };
+const fmt = n => { n = Math.round((Number(n) || 0) * 1000) / 1000; return String(n); };
+const isAdmin = () => !!(S.me && S.me.role === 'admin');
+function toast(t, bad) { S.toast = t; S.toastBad = !!bad; const el = $('toast'); if (el) { el.textContent = t; el.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => { el.className = 'toast'; }, bad ? 6000 : 3500); } }
+function itemKey(code, finish, thick) { return [liteCodeKey(code), liteNorm(finish), liteThick(thick)].join('~'); }
+function backDays() { return isAdmin() ? 35 : 7; }
+function minDay() { const d = new Date(); d.setDate(d.getDate() - backDays()); return liteToday(d); }
+function dayLabel(d) { const [y, m, dd] = String(d).split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' }); }
+function tm(t) { return new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); }
+
+/* ---------- stock cache ---------- */
+function rebuild(maps) {
+  S.maps = maps; const rows = []; const items = new Map();
+  for (const sid in maps) for (const k in maps[sid]) {
+    const v = maps[sid][k]; const r = { id: k, code: v[0], finish: v[1], thickness: v[2], rack: v[3], qty: Number(v[4]) || 0 };
+    rows.push(r); const ik = itemKey(r.code, r.finish, r.thickness);
+    let it = items.get(ik); if (!it) { it = { key: ik, code: r.code, finish: r.finish, thickness: r.thickness, racks: [], total: 0 }; items.set(ik, it); }
+    it.racks.push(r); it.total += r.qty;
+  }
+  for (const it of items.values()) it.racks.sort((a, b) => b.qty - a.qty || a.rack.localeCompare(b.rack, undefined, { numeric: true }));
+  S.rows = rows; S.items = items; S.loaded = true;
+}
+/* code typed → matching items (exact code first, then starting with) */
+function findItems(q) {
+  const t = liteNorm(q).split(' ').filter(Boolean); if (!t.length) return [];
+  const code = liteCodeKey(t[0]), rest = t.slice(1);
+  let list = [...S.items.values()].filter(it => liteCodeKey(it.code).startsWith(code));
+  if (rest.length) list = list.filter(it => rest.every(w => it.finish.startsWith(w) || it.thickness.replace(/ MM$/i, '').startsWith(w.replace(/MM$/, '')) || it.racks.some(r => r.rack === w)));
+  const exact = list.filter(it => liteCodeKey(it.code) === code);
+  if (exact.length) list = exact;
+  return list.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }) || a.finish.localeCompare(b.finish) || a.thickness.localeCompare(b.thickness)).slice(0, 40);
+}
+function allRacks() { return [...new Set(S.rows.map(r => r.rack))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); }
+
+/* ---------- start ---------- */
+async function liteStart() {
+  let cfg = window.LITE_FIREBASE_CONFIG || null;
+  if (!cfg && location.protocol.startsWith('http')) { try { const r = await fetch('/__/firebase/init.json', { cache: 'no-store' }); if (r.ok) cfg = await r.json(); } catch (_) {} }
+  S.cloudCfg = cfg && window.firebase ? cfg : null;
+  if (localStorage.getItem('ald-lite-mode') === 'demo') return useBackend('demo');
+  if (S.cloudCfg) return useBackend('cloud');
+  S.view = 'login'; render();
+}
+function useBackend(kind) {
+  if (kind === 'demo') { S.B = liteDemoBackend(); localStorage.setItem('ald-lite-mode', 'demo'); }
+  else { S.B = liteFirebaseBackend(S.cloudCfg); localStorage.removeItem('ald-lite-mode'); }
+  S.view = 'login'; render();
+  S.B.onAuth(async u => {
+    if (S.unwatch) { try { S.unwatch(); } catch (_) {} S.unwatch = null; }
+    S.user = u; S.me = null; S.loaded = false;
+    if (!u) { S.view = 'login'; if (S.B.kind === 'cloud') { try { S.needSetup = !(await S.B.isSetup()); } catch (_) { S.needSetup = false; } } render(); return; }
+    try {
+      let me = await S.B.profile(u.uid);
+      for (let i = 0; !me && i < 4; i++) { await new Promise(r => setTimeout(r, 800)); me = await S.B.profile(u.uid); }  // first admin: profile is written just after sign-up
+      if (!me || !me.active) { await S.B.signOut(); toast(me ? 'This user is switched off. Ask the admin.' : 'This login is not added in Users. Ask the admin.', true); return; }
+      S.me = me; S.settings = await S.B.settings();
+    } catch (e) { toast('Could not open: ' + (e.message || e), true); return; }
+    S.view = 'home'; render();
+    S.unwatch = S.B.watchStock(maps => { rebuild(maps); if (!document.activeElement || !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) render(); else renderSoft(); }, e => toast('Stock not loading: ' + (e.message || e), true));
+  });
+}
+function demoStart() { useBackend('demo'); }
+function leaveDemo() { localStorage.removeItem('ald-lite-mode'); location.reload(); }
+
+/* ---------- render ---------- */
+function go(v) {
+  S.view = v; window.scrollTo(0, 0);
+  if (v === 'today') { S.today.day = S.today.day || liteToday(); loadToday(); }
+  if (v === 'users') loadUsers();
+  if (v === 'paste' || v === 'less') { S.paste.day = S.paste.day || liteToday(); }
+  render();
+}
+function header(title, back) {
+  return `<div class="top"><div class="t-left">${back ? `<button class="back" onclick="go('home')" aria-label="Back">←</button>` : ''}<div class="t-txt"><b>${esc(title)}</b><span>${esc(S.settings.firm || 'Stock Lite')} · ${esc(S.me ? S.me.name : '')}${S.B && S.B.kind === 'demo' ? ' · DEMO' : ''}</span></div></div>
+    ${back ? '' : `<button class="ghost sm" onclick="logout()">Logout</button>`}</div>`;
+}
+function render() {
+  const app = $('app'); if (!app) return;
+  const fe = document.activeElement && document.activeElement.id; let pos = null;
+  try { if (fe && document.activeElement.selectionStart != null) pos = document.activeElement.selectionStart; } catch (_) {}
+  let h = '';
+  if (!S.user || !S.me) h = loginPage();
+  else if (!S.loaded) h = header('Loading…') + `<div class="card center muted">Loading stock…</div>`;
+  else h = ({ home: homePage, search: searchPage, inward: inwardPage, less: lessPage, shift: shiftPage, today: todayPage, users: usersPage, upload: uploadPage, settings: settingsPage, tbd: tbdPage }[S.view] || homePage)();
+  app.innerHTML = h;
+  if (!$('toast')) { const t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+  if (fe) { const el = $(fe); if (el) { el.focus(); if (pos != null) try { el.setSelectionRange(pos, pos); } catch (_) {} } }
+}
+function renderSoft() { const el = $('soft'); if (el && typeof softHtml === 'function') el.innerHTML = softHtml(); }
+let softHtml = null;
+
+/* ---------- login ---------- */
+function loginPage() {
+  const cloud = S.B && S.B.kind === 'cloud';
+  if (!S.B) {
+    return `<div class="login"><div class="brand">📦 Stock Lite</div><p class="muted">Simple godown stock: search, inward, less, rack shift.</p>
+      <div class="card"><b>Not connected to a database yet.</b><p class="small muted">GitHub: paste the Firebase config in <b>firebase-config.js</b>. Firebase Hosting: it connects by itself. See SETUP_GUIDE.</p>
+      <button class="big" onclick="demoStart()">▶ Try demo (on this device)</button><p class="small muted">Demo login: <b>admin</b> · PIN <b>123456</b></p></div></div>`;
+  }
+  if (cloud && S.needSetup) {
+    return `<div class="login"><div class="brand">📦 Stock Lite</div><div class="card"><b>First time setup — create the admin</b>
+      <label>Your name</label><input id="suName" class="inp" maxlength="40">
+      <label>Login ID (mobile number or a name)</label><input id="suId" class="inp" maxlength="40" autocapitalize="off">
+      <label>PIN (6 digits or more)</label><input id="suPin" class="inp" type="password" inputmode="numeric" maxlength="20">
+      <button class="big" onclick="doSetup()" ${S.busy ? 'disabled' : ''}>Create admin</button></div></div>`;
+  }
+  return `<div class="login"><div class="brand">📦 Stock Lite</div><p class="muted">${esc(S.settings.firm || '')}</p><div class="card">
+    <label>Login ID</label><input id="liId" class="inp" maxlength="60" autocapitalize="off" autocomplete="username" placeholder="mobile number or name">
+    <label>PIN</label><input id="liPin" class="inp" type="password" inputmode="numeric" maxlength="20" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="big" onclick="doLogin()" ${S.busy ? 'disabled' : ''}>Login</button>
+    ${S.B.kind === 'demo' ? `<p class="small muted">Demo: <b>admin</b> · PIN <b>123456</b> · data stays on this device only. <a href="#" onclick="leaveDemo();return false">Leave demo</a></p>` : ''}</div></div>`;
+}
+async function doLogin() {
+  const id = $('liId').value.trim(), pin = $('liPin').value.trim();
+  if (!id || !pin) return toast('Enter login ID and PIN.', true);
+  S.busy = true; render();
+  try { await S.B.signIn(id, pin); } catch (e) { toast(/invalid|wrong|password|not-found|credential/i.test(String(e.code || e.message)) ? 'Wrong login ID or PIN.' : 'Login failed: ' + (e.message || e), true); }
+  S.busy = false; render();
+}
+async function doSetup() {
+  const n = $('suName').value.trim(), id = $('suId').value.trim(), pin = $('suPin').value.trim();
+  if (!n || !id) return toast('Enter name and login ID.', true);
+  if (pin.length < 6) return toast('PIN must be at least 6 digits.', true);
+  S.busy = true; render();
+  try { await S.B.setupFirst(n, id, pin); S.needSetup = false; } catch (e) { toast('Setup failed: ' + (e.message || e), true); }
+  S.busy = false;
+}
+async function logout() { if (S.less.list.length || S.inw.list.length) { if (!confirm('Items in your list are not saved. Logout anyway?')) return; } await S.B.signOut(); }
+
+/* ---------- home ---------- */
+function homePage() {
+  const tot = S.rows.reduce((s, r) => s + r.qty, 0);
+  return header('Stock Lite') + `<div class="stats"><div><b>${S.items.size}</b><span>items</span></div><div><b>${fmt(tot)}</b><span>sheets</span></div><div><b>${allRacks().length}</b><span>racks</span></div></div>
+  <div class="tiles">
+    <button class="tile t-search" onclick="go('search')"><i>🔍</i><b>Stock</b><span>Search code</span></button>
+    <button class="tile t-in" onclick="go('inward')"><i>+</i><b>Inward</b><span>Maal aaya</span></button>
+    <button class="tile t-out" onclick="go('less')"><i>−</i><b>Less</b><span>Maal gaya</span></button>
+    <button class="tile t-shift" onclick="go('shift')"><i>⇄</i><b>Rack shift</b><span>Rack badlo</span></button>
+  </div>
+  ${S.rows.some(r => r.rack === LITE_TBD) ? `<button class="wide tbd" onclick="go('tbd')">📍 Rack lagana — ${S.rows.filter(r => r.rack === LITE_TBD).length} items in TBD</button>` : ''}
+  <button class="wide" onclick="go('today')">📅 Today's entries &amp; Undo</button>
+  ${isAdmin() ? `<div class="adm"><button class="wide2" onclick="go('users')">👤 Users</button><button class="wide2" onclick="go('upload')">📤 Upload stock</button><button class="wide2" onclick="go('settings')">⚙ Settings</button></div>` : ''}
+  <p class="ver">${LITE_VERSION}</p>`;
+}
+
+/* ---------- search ---------- */
+function searchPage() {
+  softHtml = () => {
+    const q = S.search.q; if (!q.trim()) return `<p class="muted center">Type a code, e.g. <b>618</b> or <b>618 UL</b></p>`;
+    const list = findItems(q); if (!list.length) return `<div class="card center">No stock for <b>${esc(q)}</b></div>`;
+    return list.map(it => `<div class="card item"><div class="ih"><b>${esc(it.code)} ${esc(it.finish)}</b><span>${esc(it.thickness)}</span><em>${fmt(it.total)}</em></div>
+      <div class="racks">${it.racks.map(r => `<span><b>${esc(r.rack)}</b> ${fmt(r.qty)}</span>`).join('')}</div></div>`).join('');
+  };
+  return header('🔍 Stock', true) + `<input id="sQ" class="inp big-inp" placeholder="Code…" value="${esc(S.search.q)}" autocomplete="off" oninput="S.search.q=this.value;renderSoft()"><div id="soft">${softHtml()}</div>`;
+}
+
+/* ---------- shared: item chips ---------- */
+function itemChips(code, sel, fn, allowNew) {
+  if (!code.trim()) return '';
+  const list = findItems(code);
+  const chips = list.map(it => `<button class="chip ${sel === it.key ? 'on' : ''}" onclick="${fn}(${jsq(it.key)})"><b>${esc(it.code)} ${esc(it.finish)}</b><span>${esc(it.thickness)} · ${fmt(it.total)}</span></button>`).join('');
+  return `<div class="chips">${chips || (allowNew ? '' : `<p class="muted">No stock for this code.</p>`)}${allowNew ? `<button class="chip new ${sel === 'new' ? 'on' : ''}" onclick="${fn}('new')"><b>+ New item</b><span>finish / thickness</span></button>` : ''}</div>`;
+}
+function rackPicker(racks, sel, fn, id) {
+  return `<div class="chips">${racks.map(r => `<button class="chip sm ${sel === r ? 'on' : ''}" onclick="${fn}(${jsq(r)})">${esc(r)}</button>`).join('')}</div>
+   <input id="${id}" class="inp" placeholder="or type rack" value="${esc(racks.includes(sel) ? '' : sel)}" oninput="${fn}(this.value,true)" autocomplete="off">`;
+}
+
+/* ---------- inward ---------- */
+function inwardPage() {
+  const f = S.inw; const it = S.items.get(f.item);
+  const racksOfItem = it ? it.racks.map(r => r.rack) : [];
+  const racks = [...new Set([...racksOfItem, ...allRacks()])].slice(0, 24);
+  const tabs = `<div class="tabs"><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.inw.tab='manual';render()">✍ Manual</button><button class="${f.tab === 'bill' ? 'on' : ''}" onclick="S.inw.tab='bill';render()">📄 Bill / file</button></div>`;
+  if (f.tab === 'bill') return header('+ Inward', true) + tabs + billPage();
+  return header('+ Inward', true) + tabs + `<div class="card">
+    <label>Code</label><input id="iCode" class="inp big-inp" value="${esc(f.code)}" placeholder="e.g. 618" autocomplete="off" oninput="S.inw.code=this.value;S.inw.item='';render()">
+    ${itemChips(f.code, f.item, 'inwItem', true)}
+    ${f.item === 'new' ? `<div class="row2"><div><label>Finish</label><input id="iFin" class="inp" value="${esc(f.finish)}" maxlength="12" oninput="S.inw.finish=this.value"></div><div><label>Thickness</label><input id="iThk" class="inp" value="${esc(f.thick)}" placeholder="1 mm" maxlength="12" oninput="S.inw.thick=this.value"></div></div>` : ''}
+    ${f.item ? `<label>Rack</label>${rackPicker(racks, f.rack, 'inwRack', 'iRack')}
+    <label>Qty (sheets)</label><input id="iQty" class="inp big-inp" inputmode="decimal" value="${esc(f.qty)}" oninput="S.inw.qty=this.value" onkeydown="if(event.key==='Enter')inwAdd()">
+    <button class="big green" onclick="inwAdd()">Add to list</button>` : ''}
+  </div>
+  ${f.list.length ? `<div class="card"><div class="lh"><b>List (${f.list.length})</b><span>+${fmt(f.list.reduce((s, l) => s + l.delta, 0))}</span></div>
+   ${f.list.map((l, i) => `<div class="li"><span><b>${esc(l.code)} ${esc(l.finish)}</b> ${esc(l.thickness)} → <b>${esc(l.rack)}</b></span><em class="plus">+${fmt(l.delta)}</em><button class="x" onclick="S.inw.list.splice(${i},1);render()">✕</button></div>`).join('')}
+   <label>Note (supplier / bill no.) — optional</label><input id="iNote" class="inp" maxlength="80" value="${esc(f.note)}" oninput="S.inw.note=this.value">
+   <button class="big green" onclick="inwSave()" ${S.busy ? 'disabled' : ''}>✓ Save inward</button></div>` : ''}`;
+}
+function inwItem(k) { S.inw.item = k; if (k !== 'new') { const it = S.items.get(k); S.inw.rack = it && it.racks[0] ? it.racks[0].rack : S.inw.rack; } render(); setTimeout(() => { const el = $(k === 'new' ? 'iFin' : 'iQty'); el && el.focus(); }, 0); }
+function inwRack(r, typed) { S.inw.rack = liteNorm(r); if (!typed) { render(); const el = $('iQty'); el && el.focus(); } }
+function inwAdd() {
+  const f = S.inw; const q = num(f.qty);
+  let code, finish, thick;
+  if (f.item === 'new') { code = liteNorm(f.code); finish = liteNorm(f.finish); thick = liteThick(f.thick); if (!code || !finish || !thick) return toast('Enter code, finish and thickness.', true); }
+  else { const it = S.items.get(f.item); if (!it) return toast('Choose the item.', true); code = it.code; finish = it.finish; thick = it.thickness; }
+  if (!f.rack) return toast('Choose or type the rack.', true);
+  if (!(q > 0)) return toast('Enter qty.', true);
+  f.list.push({ code, finish, thickness: thick, rack: f.rack, delta: q });
+  f.qty = ''; f.code = ''; f.item = ''; f.finish = ''; f.thick = ''; render(); const el = $('iCode'); el && el.focus();
+}
+async function inwSave() {
+  const f = S.inw; if (!f.list.length) return;
+  S.busy = true; render();
+  try { await S.B.apply(f.list, { type: 'IN', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: f.note.trim() }); toast(`✓ Saved: +${fmt(f.list.reduce((s, l) => s + l.delta, 0))} sheets`); f.list = []; f.note = ''; }
+  catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render();
+}
+
+/* ---------- 📍 rack lagana (TBD → rack) ---------- */
+const TB = { rack: {}, qty: {} };
+function tbdPage() {
+  const list = S.rows.filter(r => r.rack === LITE_TBD).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  softHtml = null;
+  return header('📍 Rack lagana', true) + `<p class="small muted">These items have no rack yet (TBD). Type the rack, change qty if only part goes there, tap ✓.</p>
+   ${!list.length ? `<div class="card center">All items have a rack. ✓</div>` : list.slice(0, 150).map(r => { const id = r.id.replace(/[^A-Za-z0-9]/g, '_'); return `<div class="card tb"><div class="ih"><b>${esc(r.code)} ${esc(r.finish)}</b><span>${esc(r.thickness)}</span><em>${fmt(r.qty)}</em></div>
+     <div class="tbr"><input id="tr_${id}" class="inp" placeholder="Rack" value="${esc(TB.rack[r.id] || '')}" oninput="TB.rack[${jsq(r.id)}]=this.value" autocomplete="off"><input id="tq_${id}" class="inp" inputmode="decimal" value="${esc(TB.qty[r.id] || fmt(r.qty))}" oninput="TB.qty[${jsq(r.id)}]=this.value"><button class="big blue" onclick="tbdSet(${jsq(r.id)})" ${S.busy ? 'disabled' : ''}>✓</button></div></div>`; }).join('')}
+   ${list.length > 150 ? `<p class="small muted center">Showing 150 of ${list.length}. Search a code in 🔍 Stock to find others.</p>` : ''}`;
+}
+async function tbdSet(id) {
+  const r = S.rows.find(x => x.id === id); if (!r) return;
+  const rack = liteNorm(TB.rack[id] || ''), q = num(TB.qty[id] || r.qty);
+  if (!rack || rack === LITE_TBD) return toast('Type the rack.', true);
+  if (!(q > 0) || q > r.qty + 1e-9) return toast(`Qty 1 to ${fmt(r.qty)}.`, true);
+  S.busy = true; render();
+  const base = { code: r.code, finish: r.finish, thickness: r.thickness };
+  try { await S.B.apply([{ ...base, rack: LITE_TBD, delta: -q }, { ...base, rack, delta: q }], { type: 'SHIFT', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: `${LITE_TBD} → ${rack}` }); delete TB.rack[id]; delete TB.qty[id]; toast(`✓ ${r.code} ${r.finish}: ${fmt(q)} → ${rack}`); }
+  catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render();
+}
+
+/* ---------- inward from a bill (paste text or Excel/CSV) ---------- */
+function billRead(fromFileItems) {
+  const B = S.bill; let items;
+  if (fromFileItems) items = fromFileItems;
+  else {
+    items = []; B.unread = [];
+    for (const line of String(B.text || '').split('\n')) {
+      const l = line.trim(); if (!l) continue;
+      const it = aldDParseItem(l, '');
+      if (!it) { if (/\d{2,6}/.test(l) && /[a-z]/i.test(l)) B.unread.push(l); continue; }
+      const p = liteParseName(l) || {};
+      items.push({ code: liteNorm(it.code), finish: p.finish && p.finish !== 'NA' ? p.finish : (it.finish || 'NA'), thickness: it.thick ? liteThick(it.thick) : (p.thickness || '1 mm'), qty: it.qty, rack: '', name: l });
+    }
+  }
+  B.lines = items.map(x => { const it = S.items.get(itemKey(x.code, x.finish, x.thickness)); return { ...x, exists: !!it, rack: x.rack && x.rack !== LITE_TBD ? x.rack : (it && it.racks[0] && it.racks[0].rack !== LITE_TBD ? it.racks[0].rack : LITE_TBD) }; });
+  render();
+}
+async function billFile(inp) { const f = inp.files && inp.files[0]; if (!f) return; try { const t = await liteReadFile(f); S.bill.unread = t.bad.map(b => `Row ${b.row}: ${b.why}`); S.bill.file = f.name; billRead(t.items); } catch (e) { toast('Could not read: ' + (e.message || e), true); } }
+function billPage() {
+  const B = S.bill;
+  return `<div class="card"><label>Paste bill lines (from PDF / WhatsApp / Excel)</label><textarea id="bText" class="inp ta" placeholder="e.g.\nMerino 715 MT 0.72mm 10 Pcs\n618 UL 1mm 25 sheets" oninput="S.bill.text=this.value">${esc(B.text)}</textarea>
+    <div class="row2"><label class="ghost filebtn">📄 Excel / CSV<input type="file" accept=".xlsx,.csv,.txt" onchange="billFile(this)" hidden></label><button class="big dark" onclick="billRead()">Read bill</button></div>
+    <p class="small muted">PDF bill: open it, select all (Ctrl+A), copy, paste here.</p></div>
+    ${B.lines ? `<div class="card"><div class="lh"><b>${B.lines.length} items${B.file ? ' · ' + esc(B.file) : ''}</b><span class="plus">+${fmt(B.lines.reduce((s, l) => s + (num(l.qty) || 0), 0))}</span></div>
+      ${B.lines.map((l, i) => `<div class="bl"><div class="blt"><span><b>${esc(l.code)} ${esc(l.finish)}</b> ${esc(l.thickness)} ${l.exists ? '' : '<span class="tag sh">new item</span>'}</span><button class="x" onclick="S.bill.lines.splice(${i},1);render()">✕</button></div>
+        ${l.name ? `<div class="small muted">${esc(l.name)}</div>` : ''}
+        <div class="row2"><div><label>Rack</label><input id="bR${i}" class="inp" value="${esc(l.rack)}" oninput="S.bill.lines[${i}].rack=this.value" autocomplete="off"></div><div><label>Qty</label><input id="bQ${i}" class="inp" inputmode="decimal" value="${esc(l.qty)}" oninput="S.bill.lines[${i}].qty=this.value"></div></div></div>`).join('')}
+      ${B.unread && B.unread.length ? `<details><summary class="small warn">Not understood (${B.unread.length}) — add with Manual</summary>${B.unread.map(u => `<div class="small">${esc(u)}</div>`).join('')}</details>` : ''}
+      <label>Note (supplier / bill no.)</label><input id="bNote" class="inp" maxlength="80" value="${esc(B.note)}" oninput="S.bill.note=this.value">
+      <p class="small muted">Rack not known yet? Leave <b>TBD</b> — set it later from 📍 Rack lagana.</p>
+      <button class="big green" onclick="billSave()" ${S.busy || !B.lines.length ? 'disabled' : ''}>✓ Save inward</button></div>` : ''}`;
+}
+async function billSave() {
+  const B = S.bill; const lines = [];
+  for (const l of B.lines) { const q = num(l.qty); if (!(q > 0)) return toast(`Qty missing for ${l.code} ${l.finish}.`, true); lines.push({ code: l.code, finish: l.finish, thickness: l.thickness, rack: liteNorm(l.rack) || LITE_TBD, delta: q }); }
+  if (!lines.length) return;
+  S.busy = true; render();
+  try { await S.B.apply(lines, { type: 'IN', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: (B.note.trim() || 'Bill') }); toast(`✓ Saved: +${fmt(lines.reduce((s, l) => s + l.delta, 0))} sheets`); S.bill = { text: '', lines: null, note: '', unread: [], file: '' }; }
+  catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render();
+}
+
+/* ---------- less (manual) ---------- */
+function pendingLess(rowId) { return S.less.list.filter(l => l.rowId === rowId).reduce((s, l) => s + l.q, 0); }
+function lessFree(r) { return Math.max(0, r.qty - pendingLess(r.id)); }
+function lessPlan(total) {
+  const it = S.items.get(S.less.item); const out = {}; if (!it) return out; let left = total;
+  const racks = [...it.racks].sort((a, b) => lessFree(b) - lessFree(a));
+  for (const r of racks) { if (left <= 0) break; const t = Math.min(left, lessFree(r)); if (t > 0) { out[r.rack] = t; left -= t; } }
+  return out;
+}
+function lessPage() {
+  const f = S.less;
+  const tabs = `<div class="tabs"><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.less.tab='manual';render()">✍ Manual</button><button class="${f.tab === 'paste' ? 'on' : ''}" onclick="S.less.tab='paste';render()">📋 Paste messages</button></div>`;
+  if (f.tab === 'paste') return header('− Less', true) + tabs + pastePage();
+  const it = S.items.get(f.item);
+  const sumAlloc = Object.values(f.alloc).reduce((s, v) => s + (num(v) || 0), 0);
+  return header('− Less', true) + tabs + `<div class="card">
+    <label>Code</label><input id="lCode" class="inp big-inp" value="${esc(f.code)}" placeholder="e.g. 618 UL" autocomplete="off" oninput="S.less.code=this.value;S.less.item='';S.less.alloc={};render()">
+    ${itemChips(f.code, f.item, 'lessItem', false)}
+    ${it ? `<label>Total qty</label><input id="lQty" class="inp big-inp" inputmode="decimal" value="${esc(f.qty)}" oninput="lessQty(this.value)" onkeydown="if(event.key==='Enter')lessAdd()">
+      <div class="rk"><div class="rkh"><span>Rack</span><span>In rack</span><span>Less</span></div>
+      ${it.racks.map(r => `<div class="rkr"><b>${esc(r.rack)}</b><span>${fmt(lessFree(r))}</span><input id="lr_${esc(r.rack)}" class="inp sm-inp" inputmode="decimal" value="${esc(f.alloc[r.rack] || '')}" oninput="lessAlloc(${jsq(r.rack)},this.value)"></div>`).join('')}</div>
+      <p class="small muted">Qty is split by the biggest rack first. Change a rack box if needed. Total: <b id="lSum">${fmt(sumAlloc)}</b></p>
+      <button class="big red" onclick="lessAdd()">Add to list</button>` : ''}
+  </div>
+  ${f.list.length ? `<div class="card"><div class="lh"><b>List (${f.list.length})</b><span>−${fmt(f.list.reduce((s, l) => s + l.q, 0))}</span></div>
+   ${f.list.map((l, i) => `<div class="li"><span><b>${esc(l.code)} ${esc(l.finish)}</b> ${esc(l.thickness)} · ${esc(l.rack)}</span><em class="minus">−${fmt(l.q)}</em><button class="x" onclick="S.less.list.splice(${i},1);render()">✕</button></div>`).join('')}
+   <label>Party / note — optional</label><input id="lNote" class="inp" maxlength="80" value="${esc(f.note)}" oninput="S.less.note=this.value">
+   <button class="big red" onclick="lessSave()" ${S.busy ? 'disabled' : ''}>✓ Save — less ${fmt(f.list.reduce((s, l) => s + l.q, 0))}</button></div>` : ''}`;
+}
+function lessItem(k) { S.less.item = k; S.less.alloc = {}; S.less.qty = ''; render(); setTimeout(() => { const el = $('lQty'); el && el.focus(); }, 0); }
+function lessQty(v) { S.less.qty = v; const q = num(v); S.less.alloc = q > 0 ? lessPlan(q) : {}; const it = S.items.get(S.less.item); if (it) it.racks.forEach(r => { const el = $('lr_' + r.rack); if (el) el.value = S.less.alloc[r.rack] || ''; }); const s = $('lSum'); if (s) s.textContent = fmt(Object.values(S.less.alloc).reduce((a, b) => a + (num(b) || 0), 0)); }
+function lessAlloc(rack, v) { S.less.alloc[rack] = v; const tot = Object.values(S.less.alloc).reduce((a, b) => a + (num(b) || 0), 0); S.less.qty = tot ? fmt(tot) : ''; const q = $('lQty'); if (q) q.value = S.less.qty; const s = $('lSum'); if (s) s.textContent = fmt(tot); }
+function lessAdd() {
+  const f = S.less, it = S.items.get(f.item); if (!it) return toast('Choose the item.', true);
+  const lines = []; let tot = 0;
+  for (const r of it.racks) { const q = num(f.alloc[r.rack]); if (!(q > 0)) continue; if (q > lessFree(r) + 1e-9) return toast(`Rack ${r.rack} has only ${fmt(lessFree(r))}.`, true); lines.push({ rowId: r.id, code: r.code, finish: r.finish, thickness: r.thickness, rack: r.rack, q }); tot += q; }
+  const want = num(f.qty);
+  if (!lines.length) return toast(want > 0 ? `Only ${fmt(it.racks.reduce((s, r) => s + lessFree(r), 0))} in stock.` : 'Enter qty.', true);
+  if (want > tot + 1e-9) return toast(`Only ${fmt(tot)} in stock — not ${fmt(want)}.`, true);
+  f.list.push(...lines); f.code = ''; f.item = ''; f.qty = ''; f.alloc = {}; render(); const el = $('lCode'); el && el.focus();
+}
+async function lessSave() {
+  const f = S.less; if (!f.list.length) return;
+  S.busy = true; render();
+  const lines = f.list.map(l => ({ code: l.code, finish: l.finish, thickness: l.thickness, rack: l.rack, delta: -l.q, party: f.note.trim() }));
+  try { await S.B.apply(lines, { type: 'LESS', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: f.note.trim() }); toast(`✓ Saved: −${fmt(f.list.reduce((s, l) => s + l.q, 0))} sheets`); f.list = []; f.note = ''; }
+  catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render();
+}
+
+/* ---------- less (paste messages) ---------- */
+function skipWord() { return String(S.settings.skipWord || 'RDC').trim() || 'RDC'; }
+function pasteSplit(text) {
+  const msgs = aldDParseChat(text);
+  if (msgs.length === 1 && !msgs[0].date) {   // plain text: a blank line starts a new message
+    const out = []; let cur = null;
+    for (const l of msgs[0].lines) { if (!l.trim()) { cur = null; continue; } if (!cur) { cur = { date: '', time: '', sender: '', lines: [] }; out.push(cur); } cur.lines.push(l); }
+    return out;
+  }
+  return msgs;
+}
+function msgKey(m) { const t = m.lines.map(l => aldDClean(l).replace(/<\s*this message was edited\s*>/ig, '').trim()).filter(Boolean).join('|').toUpperCase(); let h = 0; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0; return (m.date || '') + '|' + (m.time || '') + '|' + (h >>> 0).toString(36); }
+async function pasteRead() {
+  const P = S.paste; P.text = $('pText') ? $('pText').value : P.text;
+  if (!P.text.trim()) return toast('Paste the messages first.', true);
+  let saved = new Set();
+  try { (await S.B.moves(P.day)).forEach(m => { if (!m.undone) (m.msgKeys || []).forEach(k => saved.add(k)); }); } catch (_) {}
+  const all = pasteSplit(P.text);
+  const dates = [...new Set(all.map(m => m.date).filter(Boolean))];
+  const msgs = all.filter(m => !m.date || m.date === P.day);
+  const res = { msgs: msgs.length, dates: dates.filter(d => d !== P.day), entries: [], skipped: [], unread: [] };
+  const sw = skipWord(); const read = [];
+  msgs.forEach((m, mi) => { const r = aldDReadMessage(m, sw); if (r.deleted) return; r.mi = mi; r.key = msgKey(m); r.sender = m.sender; r.time = m.time; read.push(r); });
+  // a CANCEL message without items cancels the latest earlier message of the same party
+  const pk = p => liteNorm(p).split(' ').slice(0, 2).join(' ');
+  read.forEach((r, i) => { if (r.cancel && !r.items.length && r.party) { for (let j = i - 1; j >= 0; j--) if (read[j].items.length && pk(read[j].party) === pk(r.party)) { read[j].cancelledBy = r; break; } } });
+  for (const r of read) {
+    r.unread.forEach(u => res.unread.push({ party: r.party, text: u }));
+    const why = r.from ? r.from : (r.cancel || r.cancelledBy) ? 'Cancelled' : saved.has(r.key) ? 'Already saved' : '';
+    for (const it of r.items) {
+      if (why) { res.skipped.push({ party: r.party, text: it.text, why }); continue; }
+      if (it.rdc) { res.skipped.push({ party: r.party, text: it.text, why: sw }); continue; }
+      res.entries.push({ id: 'e' + res.entries.length, party: r.party || '(no party)', it, key: r.key });
+    }
+  }
+  P.res = res; P.pick = {}; P.on = {}; pastePlan(); render();
+}
+function pastePlan() {
+  const P = S.paste; if (!P.res) return; const used = new Map();
+  const rows = S.rows.map(r => ({ ...r, thickness: r.thickness }));
+  for (const e of P.res.entries) {
+    let r;
+    if (P.pick[e.id]) { const cand = rows.filter(x => aldDNum(x.code) === aldDNum(e.it.code)); r = aldDTake(P.pick[e.id], e.it.qty, cand, x => x.qty, used, null); r.picked = true; const all = {}; cand.forEach(x => { all[aldDSku(x)] = x; }); r.options = Object.keys(all).map(k => ({ key: k, code: all[k].code, finish: all[k].finish, thickness: all[k].thickness })); }
+    else r = aldDResolve(e.it, rows, x => x.qty, used);
+    e.r = r;
+    if (r.status === 'short' && P.on[e.id]) r.lines.forEach(l => used.set(l.r.id, (used.get(l.r.id) || 0) + l.q));
+  }
+}
+function pasteTotal() { const P = S.paste; let t = 0; if (!P.res) return 0; for (const e of P.res.entries) if (pasteIncluded(e)) t += e.r.lines.reduce((s, l) => s + l.q, 0); return t; }
+function pasteIncluded(e) { const P = S.paste; if (!e.r) return false; if (P.on[e.id] === false) return false; if (e.r.status === 'ok') return true; if (e.r.status === 'short') return !!P.on[e.id]; return false; }
+function pastePage() {
+  const P = S.paste; const res = P.res;
+  const top = `<div class="card"><div class="row2"><div><label>Date</label><input id="pDay" class="inp" type="date" min="${minDay()}" max="${liteToday()}" value="${esc(P.day)}" onchange="S.paste.day=this.value;if(S.paste.res)pasteRead();else render()"></div>
+    <div><label>Skip word</label><div class="inp ro">${esc(skipWord())} · From…</div></div></div>
+    <label>Paste the day's messages</label><textarea id="pText" class="inp ta" placeholder="Select messages in WhatsApp → Copy → paste here" oninput="S.paste.text=this.value">${esc(P.text)}</textarea>
+    <div class="row2"><button class="ghost" onclick="S.paste.text='';S.paste.res=null;render()">Clear</button><button class="big dark" onclick="pasteRead()">Read messages</button></div></div>`;
+  if (!res) return top + `<p class="small muted">One message = party name on the first line, then one item per line, e.g. <b>618 UL 2 sheet</b>. Lines with <b>${esc(skipWord())}</b> and messages with <b>From Bangalore</b> are not lessed. A message with <b>CANCEL</b> is not lessed.</p>`;
+  const groups = []; const gm = new Map();
+  for (const e of res.entries) { let g = gm.get(e.key + e.party); if (!g) { g = { party: e.party, list: [] }; gm.set(e.key + e.party, g); groups.push(g); } g.list.push(e); }
+  const nCheck = res.entries.filter(e => e.r && e.r.status !== 'ok' && !pasteIncluded(e)).length;
+  const tot = pasteTotal();
+  return top + `<div class="stats"><div><b class="minus">−${fmt(tot)}</b><span>will less</span></div><div><b class="${nCheck ? 'warn' : ''}">${nCheck}</b><span>check</span></div><div><b>${res.skipped.length}</b><span>skipped</span></div><div><b>${res.msgs}</b><span>messages</span></div></div>
+   ${res.dates.length && !res.msgs ? `<div class="card warnbox">No messages on ${esc(dayLabel(P.day))}. Found: ${res.dates.map(d => `<button class="chip sm" ${d < minDay() ? 'disabled' : ''} onclick="S.paste.day='${d}';pasteRead()">${esc(dayLabel(d))}</button>`).join(' ')}</div>` : ''}
+   ${groups.map(g => `<div class="card party"><b>${esc(g.party)}</b>${g.list.map(e => pasteLine(e)).join('')}</div>`).join('')}
+   ${res.unread.length ? `<div class="card warnbox"><b>Not understood (${res.unread.length})</b> — use Manual for these:${res.unread.map(u => `<div class="small">${esc(u.party)}: ${esc(u.text)}</div>`).join('')}</div>` : ''}
+   ${res.skipped.length ? `<details class="card"><summary><b>⏭ Not lessed (${res.skipped.length})</b></summary>${res.skipped.map(s => `<div class="small li2"><span>${esc(s.party)}: ${esc(s.text)}</span><em>${esc(s.why)}</em></div>`).join('')}</details>` : ''}
+   <div class="sticky"><button class="big red" onclick="pasteSave()" ${S.busy || !tot ? 'disabled' : ''}>✓ Save — less ${fmt(tot)} sheets</button></div>`;
+}
+function pasteLine(e) {
+  const r = e.r || {}; const P = S.paste; const inc = pasteIncluded(e);
+  const where = (r.lines || []).map(l => `${esc(l.r.rack)} ${fmt(l.q)}`).join(' · ');
+  const item = r.item ? `${esc(r.item.code)} ${esc(r.item.finish)} ${esc(r.item.thickness)}` : esc(e.it.text);
+  let badge = '', extra = '';
+  if (r.status === 'ok') badge = `<em class="ok">−${fmt(e.it.qty)}</em>`;
+  else if (r.status === 'short') { badge = `<em class="warn">only ${fmt(r.free)}</em>`; extra = `<label class="tick"><input type="checkbox" ${P.on[e.id] ? 'checked' : ''} onchange="S.paste.on['${e.id}']=this.checked;pastePlan();render()"> less the ${fmt(r.free)} available</label>`; }
+  else if (r.status === 'nostock') badge = `<em class="bad">no stock</em>`;
+  else if (r.status === 'notfound') badge = `<em class="bad">not found</em>`;
+  if (r.options && (r.status === 'ask' || r.picked)) { badge = r.status === 'ask' ? `<em class="warn">choose</em>` : badge; extra += `<select class="inp sm-inp" onchange="S.paste.pick['${e.id}']=this.value;pastePlan();render()"><option value="">— choose item —</option>${r.options.map(o => `<option value="${esc(o.key)}" ${P.pick[e.id] === o.key ? 'selected' : ''}>${esc(o.code)} ${esc(o.finish)} ${esc(o.thickness)}</option>`).join('')}</select>`; }
+  const off = (r.status === 'ok') ? `<button class="x" title="Do not less" onclick="S.paste.on['${e.id}']=${inc ? 'false' : 'undefined'};pastePlan();render()">${inc ? '✕' : '↺'}</button>` : '';
+  return `<div class="pl ${inc ? '' : 'dim'}"><div class="plt"><span>${esc(e.it.text)}</span>${badge}${off}</div>${r.item && r.status !== 'notfound' ? `<div class="small muted">${item}${where ? ' → ' + where : ''}${r.why && r.status !== 'ok' ? ' · ' + esc(r.why) : ''}</div>` : `<div class="small muted">${esc(r.why || '')}</div>`}${extra}</div>`;
+}
+async function pasteSave() {
+  const P = S.paste; if (!P.res) return; pastePlan();
+  const lines = [], keys = new Set(); let parties = new Set();
+  for (const e of P.res.entries) if (pasteIncluded(e)) { for (const l of e.r.lines) lines.push({ code: l.r.code, finish: l.r.finish, thickness: l.r.thickness, rack: l.r.rack, delta: -l.q, party: e.party }); keys.add(e.key); parties.add(e.party); }
+  if (!lines.length) return toast('Nothing to less.', true);
+  S.busy = true; render();
+  try {
+    await S.B.apply(lines, { type: 'LESS', day: P.day, at: Date.now(), by: S.me.uid, byName: S.me.name, note: 'Pasted messages · ' + parties.size + ' parties', msgKeys: [...keys] });
+    toast(`✓ Saved: −${fmt(-lines.reduce((s, l) => s + l.delta, 0))} sheets for ${dayLabel(P.day)}`); P.text = ''; P.res = null;
+  } catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render();
+}
+
+/* ---------- rack shift ---------- */
+function shiftPage() {
+  const f = S.shift, it = S.items.get(f.item);
+  const from = it ? it.racks.find(r => r.rack === f.from) : null;
+  const others = allRacks().filter(r => r !== f.from).slice(0, 24);
+  return header('⇄ Rack shift', true) + `<div class="card">
+    <label>Code</label><input id="shCode" class="inp big-inp" value="${esc(f.code)}" placeholder="e.g. 618" autocomplete="off" oninput="S.shift.code=this.value;S.shift.item='';S.shift.from='';render()">
+    ${itemChips(f.code, f.item, 'shItem', false)}
+    ${it ? `<label>From rack</label><div class="chips">${it.racks.map(r => `<button class="chip sm ${f.from === r.rack ? 'on' : ''}" onclick="S.shift.from=${jsq(r.rack)};render()">${esc(r.rack)} · ${fmt(r.qty)}</button>`).join('')}</div>` : ''}
+    ${from ? `<label>To rack</label>${rackPicker(others, f.to, 'shTo', 'shToIn')}
+      <label>Qty (max ${fmt(from.qty)})</label><div class="row2"><input id="shQty" class="inp big-inp" inputmode="decimal" value="${esc(f.qty)}" oninput="S.shift.qty=this.value"><button class="ghost" onclick="S.shift.qty='${fmt(from.qty)}';render()">All ${fmt(from.qty)}</button></div>
+      <button class="big blue" onclick="shSave()" ${S.busy ? 'disabled' : ''}>✓ Shift</button>` : ''}
+  </div>`;
+}
+function shItem(k) { S.shift.item = k; const it = S.items.get(k); S.shift.from = it && it.racks.length === 1 ? it.racks[0].rack : ''; S.shift.to = ''; S.shift.qty = ''; render(); }
+function shTo(r, typed) { S.shift.to = liteNorm(r); if (!typed) render(); }
+async function shSave() {
+  const f = S.shift, it = S.items.get(f.item); const from = it && it.racks.find(r => r.rack === f.from); const q = num(f.qty);
+  if (!from) return toast('Choose the from rack.', true);
+  if (!f.to) return toast('Choose or type the new rack.', true);
+  if (f.to === f.from) return toast('From and to rack are the same.', true);
+  if (!(q > 0)) return toast('Enter qty.', true);
+  if (q > from.qty + 1e-9) return toast(`Rack ${from.rack} has only ${fmt(from.qty)}.`, true);
+  S.busy = true; render();
+  const base = { code: from.code, finish: from.finish, thickness: from.thickness };
+  try { await S.B.apply([{ ...base, rack: from.rack, delta: -q }, { ...base, rack: f.to, delta: q }], { type: 'SHIFT', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: `${from.rack} → ${f.to}` }); toast(`✓ ${fmt(q)} moved ${from.rack} → ${f.to}`); S.shift = { code: '', item: '', from: '', to: '', qty: '' }; }
+  catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render();
+}
+
+/* ---------- today / undo / print ---------- */
+async function loadToday() { S.today.list = null; render(); try { S.today.list = (await S.B.moves(S.today.day)).sort((a, b) => b.at - a.at); } catch (e) { S.today.list = []; toast('Could not load: ' + (e.message || e), true); } render(); }
+function canUndo(m) { if (m.undone || m.type === 'UNDO' || m.type === 'IMPORT') return false; if (isAdmin()) return true; return m.by === S.me.uid && m.day === liteToday() && liteToday(new Date(m.at)) === liteToday(); }
+const TYPE = { IN: ['+ Inward', 'in'], LESS: ['− Less', 'out'], SHIFT: ['⇄ Shift', 'sh'], UNDO: ['↺ Undo', 'un'], IMPORT: ['📤 Upload', 'un'] };
+function todayPage() {
+  const T = S.today; const L = T.list;
+  const body = L == null ? `<p class="muted center">Loading…</p>` : !L.length ? `<div class="card center muted">No entries on ${esc(dayLabel(T.day))}.</div>` :
+    L.map(m => { const t = TYPE[m.type] || [m.type, '']; return `<div class="card mv ${m.undone ? 'dim' : ''}"><div class="mvh"><span class="tag ${t[1]}">${t[0]}</span><b>${tm(m.at)}</b><span class="muted">${esc(m.byName || '')}</span>${m.undone ? `<span class="tag un">undone</span>` : ''}</div>
+      ${m.note ? `<div class="small">${esc(m.note)}</div>` : ''}
+      ${(m.lines || []).map(l => `<div class="li"><span><b>${esc(l.code)} ${esc(l.finish)}</b> ${esc(l.thickness)} · ${esc(l.rack)}${l.party && m.type === 'LESS' && !m.note.includes(l.party) ? ` <i class="muted">${esc(l.party)}</i>` : ''}</span><em class="${l.delta < 0 ? 'minus' : 'plus'}">${l.delta < 0 ? '−' : '+'}${fmt(Math.abs(l.delta))}</em></div>`).join('')}
+      ${canUndo(m) ? `<button class="ghost sm" onclick="doUndo('${esc(m.id)}')">↺ Undo</button>` : ''}</div>`; }).join('');
+  const less = (L || []).filter(m => m.type === 'LESS' && !m.undone).reduce((s, m) => s + m.lines.reduce((a, l) => a - l.delta, 0), 0);
+  const inw = (L || []).filter(m => m.type === 'IN' && !m.undone).reduce((s, m) => s + m.lines.reduce((a, l) => a + l.delta, 0), 0);
+  return header('📅 Entries', true) + `<div class="card row2"><input id="tDay" class="inp" type="date" min="${minDay()}" max="${liteToday()}" value="${esc(T.day)}" onchange="S.today.day=this.value;loadToday()"><button class="ghost" onclick="printDay()" ${L && L.length ? '' : 'disabled'}>🖨 Print</button></div>
+   <div class="stats"><div><b class="plus">+${fmt(inw)}</b><span>inward</span></div><div><b class="minus">−${fmt(less)}</b><span>less</span></div><div><b>${L ? L.length : '…'}</b><span>entries</span></div></div>${body}`;
+}
+async function doUndo(id) {
+  const m = (S.today.list || []).find(x => x.id === id); if (!m) return;
+  if (!confirm('Undo this entry? The stock goes back.')) return;
+  S.busy = true;
+  try { await S.B.undo(m, { uid: S.me.uid, name: S.me.name }); toast('↺ Undone'); } catch (e) { toast(e.message || String(e), true); }
+  S.busy = false; loadToday();
+}
+function printDay() {
+  const T = S.today, L = (T.list || []).filter(m => !m.undone && m.type !== 'UNDO' && m.type !== 'IMPORT').sort((a, b) => a.at - b.at);
+  const rows = L.flatMap(m => (m.lines || []).map(l => `<tr><td>${tm(m.at)}</td><td>${esc((TYPE[m.type] || [m.type])[0])}</td><td>${esc(l.party || m.note || '')}</td><td><b>${esc(l.code)} ${esc(l.finish)}</b> ${esc(l.thickness)}</td><td>${esc(l.rack)}</td><td style="text-align:right"><b>${l.delta < 0 ? '−' : '+'}${fmt(Math.abs(l.delta))}</b></td><td>${esc(m.byName || '')}</td><td style="width:40px"></td></tr>`)).join('');
+  const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print.', true);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Stock entries ${esc(T.day)}</title><style>body{font:13px Arial;margin:16px}h2{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{border:1px solid #999;padding:5px 6px;text-align:left}th{background:#eee}tr{break-inside:avoid}</style></head><body>
+   <h2>${esc(S.settings.firm || 'Stock Lite')} — entries ${esc(dayLabel(T.day))}</h2><div>Printed ${new Date().toLocaleString('en-IN')} by ${esc(S.me.name)} · tick ✓ after checking</div>
+   <table><thead><tr><th>Time</th><th>Type</th><th>Party / note</th><th>Item</th><th>Rack</th><th>Qty</th><th>By</th><th>✓</th></tr></thead><tbody>${rows}</tbody></table><script>setTimeout(()=>print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ---------- users (admin) ---------- */
+async function loadUsers() { S.users = null; render(); try { S.users = (await S.B.users()).sort((a, b) => (b.role === 'admin') - (a.role === 'admin') || String(a.name).localeCompare(b.name)); } catch (e) { S.users = []; toast('Could not load users: ' + (e.message || e), true); } render(); }
+function usersPage() {
+  if (!isAdmin()) return header('Users', true) + `<div class="card">Admin only.</div>`;
+  const U = S.users;
+  return header('👤 Users', true) + `<div class="card"><b>Add user</b>
+    <label>Name</label><input id="uName" class="inp" maxlength="40">
+    <label>Login ID (mobile number or short name)</label><input id="uId" class="inp" maxlength="40" autocapitalize="off">
+    <div class="row2"><div><label>PIN (6+ digits)</label><input id="uPin" class="inp" inputmode="numeric" maxlength="20"></div><div><label>Role</label><select id="uRole" class="inp"><option value="staff">Staff</option><option value="admin">Admin</option></select></div></div>
+    <button class="big green" onclick="addUser()" ${S.busy ? 'disabled' : ''}>+ Add user</button>
+    <p class="small muted">Staff: search, inward, less, rack shift, undo own entries of today. Admin: also users, stock upload, settings, any undo, 35 days back.</p></div>
+    ${U == null ? `<p class="muted center">Loading…</p>` : U.map(u => `<div class="card urow ${u.active ? '' : 'dim'}"><div><b>${esc(u.name)}</b><span class="muted"> · ${esc(u.login || '')}</span><div class="small"><span class="tag ${u.role === 'admin' ? 'sh' : 'in'}">${esc(u.role)}</span> ${u.active ? '' : '<span class="tag un">off</span>'}</div></div>
+      ${u.uid !== S.me.uid ? `<button class="ghost sm" onclick="toggleUser('${esc(u.uid)}',${!u.active})">${u.active ? 'Switch off' : 'Switch on'}</button>` : `<span class="small muted">you</span>`}</div>`).join('')}
+    <p class="small muted">Forgot PIN? Switch the old login off and add the person again with a new login ID.</p>`;
+}
+async function addUser() {
+  const n = $('uName').value.trim(), id = $('uId').value.trim(), pin = $('uPin').value.trim(), role = $('uRole').value;
+  if (!n || !id) return toast('Enter name and login ID.', true);
+  if (!/^[A-Za-z0-9@._-]{3,40}$/.test(id)) return toast('Login ID: letters/digits only, 3 or more.', true);
+  if (pin.length < 6) return toast('PIN must be at least 6 digits.', true);
+  S.busy = true; render();
+  try { await S.B.addUser(n, id, pin, role); toast(`✓ ${n} added. Login: ${id}`); } catch (e) { toast(/already|in-use/i.test(String(e.code || e.message)) ? 'This login ID already exists.' : 'Not added: ' + (e.message || e), true); }
+  S.busy = false; loadUsers();
+}
+async function toggleUser(uid, on) { try { await S.B.setUser(uid, { active: on }); } catch (e) { toast(e.message || String(e), true); } loadUsers(); }
+
+/* ---------- settings (admin) ---------- */
+function settingsPage() {
+  return header('⚙ Settings', true) + `<div class="card"><label>Firm / godown name</label><input id="stFirm" class="inp" maxlength="50" value="${esc(S.settings.firm || '')}">
+    <label>Skip word (lines with this word are not lessed from pasted messages)</label><input id="stSkip" class="inp" maxlength="12" value="${esc(skipWord())}">
+    <button class="big green" onclick="saveSettings()">Save</button></div>
+    <div class="card"><b>Download</b><button class="wide2" onclick="exportStock()">⬇ Stock list (CSV, opens in Excel)</button></div>
+    ${S.B.kind === 'demo' ? `<div class="card"><b>Demo</b><p class="small muted">Demo data is only on this device.</p><button class="ghost" onclick="if(confirm('Delete all demo data?')){S.B.reset();location.reload()}">Reset demo data</button> <button class="ghost" onclick="leaveDemo()">Leave demo</button></div>` : ''}`;
+}
+async function saveSettings() {
+  const firm = $('stFirm').value.trim(), sw = $('stSkip').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{2,12}$/.test(sw)) return toast('Skip word: 2–12 letters or digits.', true);
+  try { await S.B.saveSettings({ firm, skipWord: sw }); S.settings = { ...S.settings, firm, skipWord: sw }; toast('✓ Saved'); render(); } catch (e) { toast('Not saved: ' + (e.message || e), true); }
+}
+function csvCell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function exportStock() {
+  const rows = [...S.rows].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }) || a.finish.localeCompare(b.finish) || a.rack.localeCompare(b.rack, undefined, { numeric: true }));
+  download(`stock-${liteToday()}.csv`, ['Code,Finish,Thickness,Rack,Qty', ...rows.map(r => [r.code, r.finish, r.thickness, r.rack, r.qty].map(csvCell).join(','))].join('\n'));
+}
+
+/* ---------- upload stock (admin) ---------- */
+function uploadPage() {
+  if (!isAdmin()) return header('Upload', true) + `<div class="card">Admin only.</div>`;
+  const I = S.imp;
+  return header('📤 Upload stock', true) + `<div class="card"><p class="small">Excel (.xlsx) or CSV with columns <b>Code, Finish, Thickness, Rack, Qty</b> — <b>or</b> Tally Stock Summary exported to Excel (<b>Particulars</b> + <b>Quantity</b>). Rack empty → <b>TBD</b>.</p>
+    <button class="ghost" onclick="download('stock-template.csv','Code,Finish,Thickness,Rack,Qty\\n618,UL,1 mm,R12,10\\n715,MT,0.72 mm,T1,60\\n')">⬇ Template</button>
+    <label>Choose file</label><input type="file" class="inp" accept=".xlsx,.csv,.txt" onchange="impFile(this)"></div>
+    ${I && I.err ? `<div class="card warnbox">${esc(I.err)}</div>` : ''}
+    ${I && I.rows ? `<div class="card"><b>${esc(I.file)}</b><div class="stats"><div><b>${I.rows.length}</b><span>rows</span></div><div><b>${fmt(I.rows.reduce((s, r) => s + r.qty, 0))}</b><span>sheets</span></div><div><b class="${I.bad.length ? 'warn' : ''}">${I.bad.length}</b><span>skipped</span></div></div>
+      ${I.kind === 'names' ? `<p class="small">Tally names read → code / finish / thickness. Check a few below.</p>` : ''}
+      ${I.rows.filter(r => r.rack === LITE_TBD).length ? `<p class="small warn"><b>${I.rows.filter(r => r.rack === LITE_TBD).length} rows without rack → rack ${LITE_TBD}.</b> After upload use <b>📍 Rack lagana</b> on the home screen.</p>` : ''}
+      <details ${I.kind === 'names' ? 'open' : ''}><summary class="small">Preview (first 40)</summary><div class="pv">${I.rows.slice(0, 40).map(r => `<div class="pvr">${r.name ? `<span class="small muted">${esc(r.name)}</span>` : ''}<b>${esc(r.code)} ${esc(r.finish)}</b> ${esc(r.thickness)} · ${esc(r.rack)} · <b>${fmt(r.qty)}</b></div>`).join('')}</div></details>
+      ${I.bad.length ? `<details><summary class="small">Skipped rows (${I.bad.length})</summary>${I.bad.slice(0, 200).map(b => `<div class="small">Row ${b.row}: ${esc(b.why)}</div>`).join('')}</details>` : ''}
+      <label class="tick"><input type="radio" name="impMode" value="replace" ${I.mode === 'replace' ? 'checked' : ''} onchange="S.imp.mode='replace'"> <b>Fresh start</b> — delete old stock, keep only this file</label>
+      <label class="tick"><input type="radio" name="impMode" value="add" ${I.mode === 'add' ? 'checked' : ''} onchange="S.imp.mode='add'"> <b>Add</b> — add these qty to the current stock</label>
+      <button class="big green" onclick="impSave()" ${S.busy ? 'disabled' : ''}>✓ Upload ${I.rows.length} rows</button></div>` : ''}`;
+}
+/* ---------- reading Excel / CSV / Tally names ---------- */
+const LITE_TBD = 'TBD';
+function liteQty(v) { if (typeof v === 'number') return v; let t = String(v == null ? '' : v).trim(); if (!t) return NaN; const neg = /^\(-\)|^-|^\(.*\)$/.test(t); t = t.replace(/^\(-\)/, '').replace(/,/g, ''); const m = t.match(/\d+(\.\d+)?/); if (!m) return NaN; const x = Number(m[0]); return neg ? -x : x; }
+/* "Merino 715 MT 0.72mm", "ACE-618 UL 1MM", "715 MT (.72)" → {code, finish, thickness} */
+function liteParseName(name) {
+  let t = ' ' + aldDClean(name).replace(/[*_]/g, ' ') + ' ';
+  let thick = '';
+  t = t.replace(/\(?\s*(\d?\.\d{1,2}|\d(?:\.\d)?)\s*mm\s*\)?/i, (m, a) => { thick = a; return ' '; });
+  if (!thick) t = t.replace(/\(\s*(0?\.\d{2})\s*\)/, (m, a) => { thick = a; return ' '; });
+  if (!thick) t = t.replace(/(^|[\s(\-])(0?\.\d{2})(?=[\s)\-]|$)/, (m, p, a) => { thick = a; return p + ' '; });
+  t = t.replace(/(^|[^A-Za-z0-9])O(\d{3,5})(?=\D)/g, '$10$2').replace(/(\d)([A-Za-z])/g, '$1 $2').replace(/([A-Za-z]{2,})(\d)/g, '$1 $2');
+  const toks = t.split(/[\s\-–—:,.()=x×+\/]+/).filter(Boolean);
+  const ci = toks.findIndex(w => /^\d{2,6}$/.test(w)); if (ci < 0) return null;
+  const code = toks[ci];
+  const known = new Set(S.rows.filter(r => liteCodeKey(r.code) === liteCodeKey(code)).map(r => r.finish));
+  const isFin = w => /^[A-Za-z]{1,4}\d?$/.test(w) && !ALD_D_STOP[w.toUpperCase()] && !/^(PCS|PC|NOS|SHT|SHEET|SHEETS|MM)$/i.test(w);
+  const after = toks.slice(ci + 1), before = toks.slice(0, ci);
+  let fin = after.find(w => known.has(w.toUpperCase())) || before.find(w => known.has(w.toUpperCase())) || after.find(isFin) || '';
+  return { code, finish: liteNorm(fin) || 'NA', thickness: thick ? liteThick(thick) : '1 mm' };
+}
+/* rows (array of arrays) → {items:[{code,finish,thickness,rack,qty,name}], bad:[{row,why}], kind} */
+function liteReadTable(rows) {
+  rows = rows.map(r => (r || []).map(c => String(c == null ? '' : c).trim()));
+  const H = r => r.map(c => c.toLowerCase().replace(/[^a-z]/g, ''));
+  let hr = -1, ci = null;
+  for (let i = 0; i < Math.min(rows.length, 30) && hr < 0; i++) {
+    const h = H(rows[i]); const col = re => h.findIndex(c => re.test(c));
+    const c = { code: col(/^(code|itemcode|design|designno|codeno)$/), fin: col(/^(finish|fin|texture)$/), th: col(/^(thickness|thick|mm|size)$/), rack: col(/^(rack|location|loc|rackno)$/),
+      qty: col(/^(qty|quantity|stock|closing|closingqty|closingquantity|closingbalance|balance|sheets|billedqty|actualqty|nos|pcs)$/),
+      name: col(/^(particulars|item|items|itemname|stockitem|stockitemname|name|description|descriptionofgoods|product|productname)$/) };
+    if ((c.code >= 0 || c.name >= 0) && c.qty >= 0) { hr = i; ci = c; }
+  }
+  if (hr < 0) { hr = -1; ci = { code: 0, fin: 1, th: 2, rack: 3, qty: 4, name: -1 }; if (rows[0] && isNaN(num(rows[0][4]))) hr = 0; }
+  const byName = ci.code < 0;
+  const items = [], bad = [];
+  for (let i = hr + 1; i < rows.length; i++) {
+    const r = rows[i]; if (!r.some(Boolean)) continue;
+    const name = byName ? r[ci.name] : '';
+    if (byName && (!name || /(grand\s*)?total|^opening|^closing|^particulars$/i.test(name))) continue;
+    const q = liteQty(r[ci.qty]);
+    let code, finish, thickness;
+    if (byName) { const p = liteParseName(name); if (!p) { bad.push({ row: i + 1, why: `no code in "${name}"` }); continue; } ({ code, finish, thickness } = p); }
+    else { code = liteNorm(r[ci.code]); if (!code) { bad.push({ row: i + 1, why: 'no code' }); continue; } finish = ci.fin >= 0 ? liteNorm(r[ci.fin]) || 'NA' : 'NA'; thickness = ci.th >= 0 ? liteThick(r[ci.th]) || '1 mm' : '1 mm'; }
+    if (!Number.isFinite(q)) { bad.push({ row: i + 1, why: `qty "${r[ci.qty] || ''}" not a number${name ? ' · ' + name : ''}` }); continue; }
+    if (q <= 0) { bad.push({ row: i + 1, why: `qty ${fmt(q)} (0 or minus — not taken)${name ? ' · ' + name : ''}` }); continue; }
+    const rack = ci.rack >= 0 ? liteNorm(r[ci.rack]) : '';
+    items.push({ code: liteNorm(code), finish, thickness, rack: rack || LITE_TBD, qty: q, name });
+  }
+  return { items, bad, kind: byName ? 'names' : 'columns' };
+}
+async function liteReadFile(f) {
+  const rows = /\.xlsx$/i.test(f.name) ? await aldTReadXlsx(await f.arrayBuffer()) : /\.xls$/i.test(f.name) ? (() => { throw new Error('old .xls — in Tally/Excel save as .xlsx or .csv'); })() : aldTParseCsv(await f.text());
+  if (!rows.some(r => (r || []).some(c => String(c || '').trim()))) throw new Error('The file is empty.');
+  return liteReadTable(rows);
+}
+async function impFile(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return; S.imp = { file: f.name, mode: 'replace' };
+  try { const t = await liteReadFile(f); S.imp.rows = t.items; S.imp.bad = t.bad; S.imp.kind = t.kind; if (!t.items.length) S.imp.err = 'No usable rows. Use headings Code, Finish, Thickness, Rack, Qty — or a Tally Stock Summary (Particulars + Quantity).'; }
+  catch (e) { S.imp.err = 'Could not read the file: ' + (e.message || e); }
+  render();
+}
+async function impSave() {
+  const I = S.imp; if (!I || !I.rows || !I.rows.length) return;
+  if (I.mode === 'replace' && !confirm(`Fresh start: ALL current stock will be replaced by these ${I.rows.length} rows. Continue?`)) return;
+  S.busy = true; render();
+  try { await S.B.importStock(I.rows, I.mode === 'replace', { uid: S.me.uid, name: S.me.name }); toast(`✓ Uploaded ${I.rows.length} rows`); S.imp = null; S.view = 'home'; }
+  catch (e) { toast('Not uploaded: ' + (e.message || e), true); }
+  S.busy = false; render();
+}
+
+window.addEventListener('DOMContentLoaded', liteStart);
+
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
