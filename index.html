@@ -525,7 +525,7 @@ function liteDemoBackend() {
 function liteToday(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 /* ================= Stock Lite — screens ================= */
-const LITE_VERSION = 'Lite 2.4';
+const LITE_VERSION = 'Lite 2.5';
 const S = {
   B: null, user: null, me: null, settings: {}, maps: {}, rows: [], items: new Map(), loaded: false,
   view: 'login', busy: false, toast: '', toastBad: false,
@@ -546,6 +546,7 @@ const num = v => { const n = Number(String(v == null ? '' : v).replace(/,/g, '')
 const fmt = n => { n = Math.round((Number(n) || 0) * 1000) / 1000; return String(n); };
 const isAdmin = () => !!(S.me && S.me.role === 'admin');
 const canEdit = () => !!(S.me && (S.me.role === 'admin' || S.me.role === 'staff'));
+const canOrder = () => !!(S.me && (S.me.role === 'admin' || S.me.role === 'staff' || S.me.role === 'roll'));   // roll staff: stock + less from a pasted message
 function toast(t, bad) { S.toast = t; S.toastBad = !!bad; const el = $('toast'); if (el) { el.textContent = t; el.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => { el.className = 'toast'; }, bad ? 6000 : 3500); } }
 function itemKey(code, finish, thick) { return [liteCodeKey(code), liteNorm(finish), liteThick(thick)].join('~'); }
 function backDays() { return isAdmin() ? 35 : 7; }
@@ -690,7 +691,7 @@ function go(v) {
   render();
 }
 function header(title, back) {
-  const sub = back ? (S.settings.firm || S.coName || 'Stock Lite') : (S.me ? S.me.name + (S.me.super ? ' · Super Admin' : S.me.role === 'viewer' ? ' · View only' : S.me.role === 'staff' ? ' · Staff' : ' · Admin') : '');
+  const sub = back ? (S.settings.firm || S.coName || 'Stock Lite') : (S.me ? S.me.name + (S.me.super ? ' · Super Admin' : S.me.role === 'viewer' ? ' · View only' : S.me.role === 'roll' ? ' · Roll staff' : S.me.role === 'staff' ? ' · Staff' : ' · Admin') : '');
   return `<header class="top"><div class="t-left">${back ? `<button class="iconbtn" onclick="go('home')" aria-label="Back">${ic('back')}</button>` : ''}<div class="t-txt"><b>${esc(title)}</b><span>${esc(sub)}${S.B && S.B.kind === 'demo' ? ' · DEMO' : ''}</span></div></div>
     ${back ? '' : (S.me && S.me.super ? `<button class="iconbtn" onclick="backToCompanies()" aria-label="Companies" title="Companies">${ic('building')}</button>` : `<button class="iconbtn" onclick="logout()" aria-label="Logout" title="Logout">${ic('out')}</button>`)}</header>`;
 }
@@ -829,7 +830,7 @@ function orderPlan() {
 }
 function orderHtml() {
   const O = S.order; if (!O) return `<p class="muted center small">Padh raha hoon…</p>`;
-  const edit = canEdit();
+  const edit = canOrder();
   const n = { ok: 0, no: 0, open: 0 }; let tot = 0;
   for (const g of O.parties) for (const e of g.entries) { if (!e.item || (e.saved && !O.force[e.id])) continue; const st = O.st[e.id]; if (st === 'ok' || st === 'other') { n.ok++; tot += orderQty(e); } else if (st === 'no') n.no++; else n.open++; }
   return O.parties.map(g => `<div class="card pkc"><div class="pkh"><b>${esc(g.party)}</b>${g.why ? `<span class="tag un">${esc(g.why)}</span>` : ''}</div>${g.entries.map(e => orderLine(e, edit)).join('')}</div>`).join('')
@@ -1397,10 +1398,10 @@ function usersPage() {
   return header('Users', true) + `<div class="card"><b>Add user</b>
     <label>Name</label><input id="uName" class="inp" maxlength="40">
     <label>Mobile number (login)</label><input id="uId" class="inp" inputmode="numeric" maxlength="14">
-    <div class="row2"><div><label>PIN (6+ digits)</label><input id="uPin" class="inp" inputmode="numeric" maxlength="20"></div><div><label>Role</label><select id="uRole" class="inp"><option value="staff">Staff (stock in / out)</option><option value="viewer">View only (sirf stock dekhna)</option><option value="admin">Admin</option></select></div></div>
+    <div class="row2"><div><label>PIN (6+ digits)</label><input id="uPin" class="inp" inputmode="numeric" maxlength="20"></div><div><label>Role</label><select id="uRole" class="inp"><option value="staff">Staff (stock in / out)</option><option value="roll">Roll staff (stock + message se less)</option><option value="viewer">View only (sirf stock dekhna)</option><option value="admin">Admin</option></select></div></div>
     <button class="big green" onclick="addUser()" ${S.busy ? 'disabled' : ''}>+ Add user</button>
-    <p class="small muted">View only: sirf stock search. Staff: search, inward, less, rack shift, undo own entries of today. Admin: also users, stock upload, settings, any undo, 35 days back.</p></div>
-    ${U == null ? `<p class="muted center">Loading…</p>` : U.map(u => `<div class="card urow ${u.active ? '' : 'dim'}"><div><b>${esc(u.name)}</b><span class="muted"> · ${esc(u.login || '')}</span><div class="small"><span class="tag ${u.role === 'admin' ? 'sh' : u.role === 'viewer' ? 'un' : 'in'}">${esc(u.role === 'viewer' ? 'view only' : u.role)}</span> ${u.active ? '' : '<span class="tag un">off</span>'}</div></div>
+    <p class="small muted">View only: sirf stock search. Roll staff: stock search + roll message paste karke less. Staff: search, inward, less, rack shift, undo own entries of today. Admin: also users, stock upload, settings, any undo, 35 days back.</p></div>
+    ${U == null ? `<p class="muted center">Loading…</p>` : U.map(u => `<div class="card urow ${u.active ? '' : 'dim'}"><div><b>${esc(u.name)}</b><span class="muted"> · ${esc(u.login || '')}</span><div class="small"><span class="tag ${u.role === 'admin' ? 'sh' : u.role === 'viewer' ? 'un' : 'in'}">${esc(u.role === 'viewer' ? 'view only' : u.role === 'roll' ? 'roll staff' : u.role)}</span> ${u.active ? '' : '<span class="tag un">off</span>'}</div></div>
       ${u.uid !== S.me.uid ? `<button class="ghost sm" onclick="toggleUser('${esc(u.uid)}',${!u.active})">${u.active ? 'Switch off' : 'Switch on'}</button>` : `<span class="small muted">you</span>`}</div>`).join('')}
     <p class="small muted">Forgot PIN? Switch the old login off and ask the software provider (Super Admin) — he deletes that mobile's old login in Firebase, then you add the person again.</p>`;
 }
