@@ -177,6 +177,20 @@ details summary{cursor:pointer;padding:4px 0}
 .pkr-r{display:grid;grid-template-columns:96px 1fr 88px;gap:8px;align-items:center;padding:4px 6px;border-radius:10px}
 .pkr-r.on{background:var(--acc-bg)}.pkr-r small{color:var(--muted);font-size:13px}.pkr-r .sl-r{min-width:0;max-width:96px}
 .pkl select{margin-top:8px}
+
+/* search box = textarea that grows for a pasted message */
+.sbox{position:relative}
+.sq{resize:none;padding:12px 44px 12px 12px;line-height:1.35;overflow:hidden;height:54px}
+.sq.msg{height:132px;overflow:auto;font-size:15px;font-weight:500}
+.sclear{position:absolute;right:6px;top:7px;width:40px;height:40px;border:0;background:transparent;color:var(--muted);font-size:18px}
+#soft{margin-top:12px}
+/* order lines */
+.take{display:grid;grid-template-columns:96px 1fr auto;gap:8px;align-items:center;margin:6px 0}.take .sl-r{min-width:0}.take small{color:var(--muted)}.take b{font-size:16px}
+.segs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.seg{height:42px;border:1px solid #cfd7df;border-radius:10px;background:#fff;font-weight:600;font-size:14px}
+.seg.on.ok{background:var(--acc);border-color:var(--acc);color:#fff}.seg.on.other{background:#e9f0f8;border-color:var(--blue);color:var(--blue)}.seg.on.no{background:#eceff2;border-color:#9aa5b0;color:#374151}
+.obox{display:grid;grid-template-columns:1fr 84px;gap:8px;margin-top:8px}
+.ocount{text-align:center;font-size:13px;color:var(--muted);margin-bottom:6px;background:var(--bg);border-radius:8px;padding:4px}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -511,14 +525,14 @@ function liteDemoBackend() {
 function liteToday(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 /* ================= Stock Lite — screens ================= */
-const LITE_VERSION = 'Lite 2.3';
+const LITE_VERSION = 'Lite 2.4';
 const S = {
   B: null, user: null, me: null, settings: {}, maps: {}, rows: [], items: new Map(), loaded: false,
   view: 'login', busy: false, toast: '', toastBad: false,
   search: { q: '' },
   inw: { tab: 'manual', code: '', item: '', finish: '', thick: '', rack: '', qty: '', note: '', list: [] },
   bill: { text: '', lines: null, note: '', unread: [], file: '' },
-  less: { tab: 'pick', code: '', item: '', qty: '', alloc: {}, note: '', list: [] },
+  less: { tab: 'manual', code: '', item: '', qty: '', alloc: {}, note: '', list: [] },
   pick: { text: '', res: null, alloc: {}, pick: {}, off: {} },
   paste: { day: '', text: '', res: null, pick: {}, on: {}, saved: null },
   shift: { code: '', item: '', from: '', to: '', qty: '' },
@@ -742,7 +756,7 @@ function homePage() {
   const row = (v, icon, t, sub, cls) => `<button class="mrow ${cls || ''}" onclick="go('${v}')"><span class="mi">${ic(icon)}</span><span class="mt"><b>${t}</b><small>${sub}</small></span><span class="chev">›</span></button>`;
   return header(S.settings.firm || S.coName || 'Stock Lite') + `<div class="stats"><div><b>${S.items.size}</b><span>Items</span></div><div><b>${fmt(tot)}</b><span>Sheets</span></div><div><b>${allRacks().length}</b><span>Racks</span></div></div>
   <div class="tiles">
-    <button class="tile" onclick="go('search')"><span class="ti">${ic('search')}</span><b>Stock</b><span>Search code</span></button>
+    <button class="tile" onclick="go('search')"><span class="ti">${ic('search')}</span><b>Stock</b><span>Code ya message</span></button>
     <button class="tile" onclick="go('inward')"><span class="ti">${ic('plus')}</span><b>Inward</b><span>Maal aaya</span></button>
     <button class="tile" onclick="go('less')"><span class="ti">${ic('minus')}</span><b>Less</b><span>Maal gaya</span></button>
     <button class="tile" onclick="go('shift')"><span class="ti">${ic('shift')}</span><b>Rack shift</b><span>Rack badlo</span></button>
@@ -757,13 +771,128 @@ function homePage() {
 
 /* ---------- search ---------- */
 function searchPage() {
+  const isMsg = /\n/.test(S.search.q.trim());
   softHtml = () => {
-    const q = S.search.q; if (!q.trim()) return `<p class="muted center">Type a code, e.g. <b>618</b> or <b>618 UL</b></p>`;
+    const q = S.search.q;
+    if (/\n/.test(q.trim())) return orderHtml();
+    if (!q.trim()) return `<p class="muted center small">Code likhein (jaise <b>618</b> ya <b>618 UL</b>) — ya roll group ka <b>poora message paste</b> karein: rack aur qty dikh jayegi.</p>`;
     const list = findItems(q); if (!list.length) return `<div class="card center">No stock for <b>${esc(q)}</b></div>`;
     return `<div class="card sres">${list.map(it => it.racks.map(r => `<div class="sl"><span class="sl-i"><b>${esc(it.code)} ${esc(it.finish)}</b><small>${esc(it.thickness)}</small></span><span class="sl-q"><b>${fmt(Math.abs(r.qty))}</b> ${r.qty < 0 ? 'zyada mila' : Math.abs(r.qty) === 1 ? 'sheet' : 'sheets'}</span><span class="sl-r ${r.rack === LITE_TBD ? 'tbd' : ''}">${r.rack === LITE_TBD ? (r.qty < 0 ? 'Extra' : 'TBD') : 'Rack ' + esc(r.rack)}</span></div>`).join('')
       + (it.racks.length > 1 ? `<div class="sl tot"><span class="sl-i">${esc(it.code)} ${esc(it.finish)} total</span><span class="sl-q"><b>${fmt(it.total)}</b> sheets</span><span class="sl-r none">${it.racks.length} racks</span></div>` : '')).join('')}</div>`;
   };
-  return header(canEdit() ? 'Stock' : (S.settings.firm || S.coName || 'Stock Lite'), canEdit()) + (canEdit() ? '' : `<p class="small muted">Code likho — jaise 618 ya 618 UL</p>`) + `<input id="sQ" class="inp big-inp" placeholder="Code…" value="${esc(S.search.q)}" autocomplete="off" oninput="S.search.q=this.value;renderSoft()"><div id="soft">${softHtml()}</div>`;
+  return header(canEdit() ? 'Stock' : (S.settings.firm || S.coName || 'Stock Lite'), canEdit())
+    + `<div class="sbox"><textarea id="sQ" class="inp big-inp sq ${isMsg ? 'msg' : ''}" rows="1" placeholder="Code… ya message paste" autocomplete="off" oninput="searchInput(this)">${esc(S.search.q)}</textarea>${S.search.q ? `<button class="sclear" onclick="searchClear()" aria-label="Clear">✕</button>` : ''}</div>
+    <div id="soft">${softHtml()}</div>`;
+}
+function searchClear() { S.search.q = ''; S.order = null; render(); setTimeout(() => { const el = $('sQ'); el && el.focus(); }, 0); }
+let orderTimer = null;
+function searchInput(el) {
+  S.search.q = el.value;
+  const multi = /\n/.test(el.value.trim()); el.classList.toggle('msg', multi);
+  if (!multi) { S.order = null; renderSoft(); return; }
+  clearTimeout(orderTimer); orderTimer = setTimeout(orderRead, 300);
+}
+
+/* ---------- order from a pasted message: see racks, tick Mila / Doosre rack / Nahi mila, submit ---------- */
+function lineKey(party, text) { return liteToday() + '|' + liteNorm(party).split(' ').slice(0, 2).join(' ') + '|' + liteNorm(text).replace(/[^A-Z0-9.]/g, ''); }
+async function orderRead() {
+  const txt = S.search.q.trim(); const prev = S.order;
+  const O = { parties: [], skipped: [], unread: [], st: {}, other: {}, force: {}, pick: {} };
+  let saved = new Set(); try { (await S.B.moves(liteToday())).forEach(m => { if (!m.undone) (m.lineKeys || []).forEach(k => saved.add(k)); }); } catch (_) {}
+  const sw = skipWord();
+  pasteSplit(txt).forEach((m, mi) => {
+    const rd = aldDReadMessage(m, sw); if (rd.deleted) return;
+    const party = rd.party || '(no party)'; const why = rd.from ? rd.from : rd.cancel ? 'Cancelled' : '';
+    rd.unread.forEach(u => O.unread.push(u));
+    const g = { party, entries: [], why };
+    rd.items.forEach((it, i) => {
+      if (why) { O.skipped.push({ text: it.text, why }); return; }
+      if (it.rdc) { O.skipped.push({ text: it.text, why: sw }); return; }
+      const key = lineKey(party, it.text);
+      g.entries.push({ id: 'o' + mi + '_' + i, it, key, saved: saved.has(key) });
+    });
+    if (g.entries.length || why) O.parties.push(g);
+  });
+  if (prev) for (const k of ['st', 'other', 'force', 'pick']) for (const g of O.parties) for (const e of g.entries) { const pe = prev.byKey && prev.byKey[e.key]; if (pe && prev[k][pe] != null) O[k][e.id] = prev[k][pe]; }
+  O.byKey = {}; for (const g of O.parties) for (const e of g.entries) O.byKey[e.key] = e.id;
+  S.order = O; orderPlan(); renderSoft();
+}
+function orderPlan() {
+  const O = S.order; if (!O) return; const used = new Map();
+  for (const g of O.parties) for (const e of g.entries) {
+    let r; const cand = S.rows.filter(x => aldDNum(x.code) === aldDNum(e.it.code));
+    if (O.pick[e.id]) { r = aldDTake(O.pick[e.id], e.it.qty, cand, x => Math.max(0, x.qty), used, null); r.picked = true; }
+    else r = aldDResolve(e.it, S.rows, x => Math.max(0, x.qty), used);
+    if (r.status === 'ask' || r.picked) { const all = {}; cand.forEach(x => { all[aldDSku(x)] = x; }); r.options = Object.keys(all).map(k => ({ key: k, code: all[k].code, finish: all[k].finish, thickness: all[k].thickness })); }
+    e.r = r; e.item = r.item ? S.items.get(itemKey(r.item.code, r.item.finish, r.item.thickness)) : null;
+  }
+}
+function orderHtml() {
+  const O = S.order; if (!O) return `<p class="muted center small">Padh raha hoon…</p>`;
+  const edit = canEdit();
+  const n = { ok: 0, no: 0, open: 0 }; let tot = 0;
+  for (const g of O.parties) for (const e of g.entries) { if (!e.item || (e.saved && !O.force[e.id])) continue; const st = O.st[e.id]; if (st === 'ok' || st === 'other') { n.ok++; tot += orderQty(e); } else if (st === 'no') n.no++; else n.open++; }
+  return O.parties.map(g => `<div class="card pkc"><div class="pkh"><b>${esc(g.party)}</b>${g.why ? `<span class="tag un">${esc(g.why)}</span>` : ''}</div>${g.entries.map(e => orderLine(e, edit)).join('')}</div>`).join('')
+    + (O.unread.length ? `<div class="card warnbox small"><b>Samajh nahi aaya:</b>${O.unread.map(u => `<div>${esc(u)}</div>`).join('')}</div>` : '')
+    + (O.skipped.length ? `<details class="card"><summary><b>Less nahi hoga (${O.skipped.length})</b></summary>${O.skipped.map(x => `<div class="small li2"><span>${esc(x.text)}</span><em>${esc(x.why)}</em></div>`).join('')}</details>` : '')
+    + (edit ? `<div class="sticky"><div class="ocount">${n.ok} mila · ${n.no} nahi mila · ${n.open} baaki</div><button class="big red" onclick="orderSubmit()" ${S.busy || !tot ? 'disabled' : ''}>✓ Submit — less ${fmt(tot)} sheets</button></div>` : '');
+}
+function orderQty(e) { const O = S.order; if (O.st[e.id] === 'other') return num((O.other[e.id] || {}).qty) || e.it.qty; return (e.r.lines || []).reduce((s, l) => s + l.q, 0); }
+function orderLine(e, edit) {
+  const O = S.order, r = e.r || {}, it = e.item, st = O.st[e.id];
+  const title = it ? `<b>${esc(it.code)} ${esc(it.finish)}</b> <small>${esc(it.thickness)}</small>` : `<b>${esc(e.it.text)}</b>`;
+  let pick = '';
+  if (r.options && (r.status === 'ask' || r.picked)) pick = `<select class="inp sm-inp" onchange="S.order.pick['${e.id}']=this.value;orderPlan();renderSoft()"><option value="">— kaunsa item? —</option>${r.options.map(o => `<option value="${esc(o.key)}" ${O.pick[e.id] === o.key ? 'selected' : ''}>${esc(o.code)} ${esc(o.finish)} ${esc(o.thickness)}</option>`).join('')}</select>`;
+  if (!it) return `<div class="pkl"><div class="pkl-h"><span>${title}</span><span class="pk-want">chahiye <b>${fmt(e.it.qty)}</b></span><span class="tag ${r.status === 'notfound' ? 'un' : 'out'}">${r.status === 'notfound' ? 'stock mein nahi' : r.status === 'nostock' ? 'stock 0' : 'chunein'}</span></div>${pick}</div>`;
+  if (e.saved && !O.force[e.id]) return `<div class="pkl dim"><div class="pkl-h"><span>${title}</span><span class="pk-want">chahiye <b>${fmt(e.it.qty)}</b></span><span class="tag in">aaj less ho chuka</span></div>${edit ? `<button class="ghost sm" onclick="S.order.force['${e.id}']=1;renderSoft()">Phir se less karna hai</button>` : ''}</div>`;
+  const take = (r.lines || []).map(l => `<div class="take"><span class="sl-r ${l.r.rack === LITE_TBD ? 'tbd' : ''}">${esc(rl(l.r.rack))}</span><span>se <b>${fmt(l.q)}</b> lo</span><small>${fmt(l.r.qty)} hai</small></div>`).join('');
+  const short = r.status === 'short' ? `<div class="small warn">Stock mein sirf ${fmt(r.free)} hai.</div>` : '';
+  const other = O.other[e.id] || {};
+  const otherBox = st === 'other' ? `<div class="obox"><input id="or_${e.id}" class="inp sm-inp" placeholder="Kaunsa rack?" value="${esc(other.rack || '')}" oninput="(S.order.other['${e.id}']=S.order.other['${e.id}']||{}).rack=this.value" autocomplete="off"><input class="inp sm-inp" inputmode="decimal" value="${esc(other.qty != null ? other.qty : e.it.qty)}" oninput="(S.order.other['${e.id}']=S.order.other['${e.id}']||{}).qty=this.value" aria-label="Qty"></div>` : '';
+  const btn = (k, label) => `<button class="seg ${st === k ? 'on ' + k : ''}" onclick="orderSet('${e.id}','${k}')">${label}</button>`;
+  return `<div class="pkl ${st === 'no' ? 'dim' : ''}"><div class="pkl-h"><span>${title}</span><span class="pk-want">chahiye <b>${fmt(e.it.qty)}</b></span><span></span></div>
+    ${take}${short}${edit ? `<div class="segs">${btn('ok', '✓ Mila')}${btn('other', 'Doosre rack')}${btn('no', 'Nahi mila')}</div>${otherBox}` : ''}</div>`;
+}
+function orderSet(id, k) { const O = S.order; O.st[id] = O.st[id] === k ? undefined : k; renderSoft(); if (k === 'other' && O.st[id]) setTimeout(() => { const el = $('or_' + id); el && el.focus(); }, 0); }
+async function orderSubmit() {
+  const O = S.order; if (!O) return;
+  const lines = [], keys = [], parties = new Set(), doneIds = new Set(); let moved = 0;
+  const need = new Map(); const left = id => { const row = S.rows.find(x => x.id === id); return (row ? Math.max(0, row.qty) : 0) - (need.get(id) || 0); };
+  for (const g of O.parties) for (const e of g.entries) {
+    const st = O.st[e.id]; const it = e.item; if (!it || !(st === 'ok' || st === 'other') || (e.saved && !O.force[e.id])) continue;
+    const base = { code: it.code, finish: it.finish, thickness: it.thickness };
+    if (st === 'ok') {
+      for (const l of e.r.lines || []) { if (l.q > left(l.r.id) + 1e-9) return toast(`${it.code} ${it.finish}: ${rl(l.r.rack)} mein itna nahi.`, true); need.set(l.r.id, (need.get(l.r.id) || 0) + l.q); lines.push({ ...base, rack: l.r.rack, delta: -l.q, party: g.party }); }
+    } else {
+      const o = O.other[e.id] || {}; const rack = liteNorm(o.rack); const q = num(o.qty != null && o.qty !== '' ? o.qty : e.it.qty);
+      if (!rack) return toast(`${it.code} ${it.finish}: kis rack mein mila? Rack likhein.`, true);
+      if (!(q > 0)) return toast(`${it.code} ${it.finish}: qty likhein.`, true);
+      const totalLeft = it.racks.reduce((s, x) => s + left(x.id), 0);
+      if (q > totalLeft + 1e-9) return toast(`${it.code} ${it.finish}: poore godown mein sirf ${fmt(totalLeft)} hai. Ginti karke theek karein.`, true);
+      // the sheets were really in this rack → if the app shows less here, move the difference from the other racks (total stays the same)
+      const tgt = it.racks.find(x => x.rack === rack); let short = q - (tgt ? left(tgt.id) : 0), here = 0;
+      if (short > 0) {
+        const src = it.racks.filter(x => x.rack !== rack).sort((a, b) => (a.rack === LITE_TBD) - (b.rack === LITE_TBD) || left(b.id) - left(a.id));
+        for (const x of src) { if (short <= 0) break; const t = Math.min(short, left(x.id)); if (t <= 0) continue; need.set(x.id, (need.get(x.id) || 0) + t); lines.push({ ...base, rack: x.rack, delta: -t }, { ...base, rack, delta: t }); short -= t; here += t; }
+        moved += here;
+      }
+      if (tgt) need.set(tgt.id, (need.get(tgt.id) || 0) + (q - here));
+      lines.push({ ...base, rack, delta: -q, party: g.party });
+    }
+    keys.push(e.key); parties.add(g.party); doneIds.add(e.id);
+  }
+  if (!lines.length) return toast('Kisi item par "Mila" ya "Doosre rack" nahi lagaya.', true);
+  S.busy = true; renderSoft();
+  const out = -lines.filter(l => l.party != null).reduce((s, l) => s + l.delta, 0);
+  try {
+    await S.B.apply(lines, { type: 'LESS', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: [...parties].join(', ').slice(0, 80) + (moved ? ` · rack theek kiya (${fmt(moved)})` : ''), lineKeys: keys });
+    // keep only the lines still pending in the box
+    const pend = [];
+    for (const g of O.parties) { const rest = g.entries.filter(e => !doneIds.has(e.id) && !(e.saved && !O.force[e.id]) && e.item); if (rest.length) pend.push(g.party + '\n' + rest.map(e => e.it.text).join('\n')); }
+    S.search.q = pend.join('\n\n'); S.order = null;
+    toast(`✓ Less: −${fmt(out)}${moved ? ` · ${fmt(moved)} sheet ka rack theek kiya` : ''}${pend.length ? ' · baaki pending box mein' : ''}`);
+  } catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render(); if (/\n/.test(S.search.q.trim())) orderRead();
 }
 
 /* ---------- shared: item chips ---------- */
@@ -1024,98 +1153,6 @@ async function billSave() {
   S.busy = false; render();
 }
 
-/* ---------- Pick list: one roll-group message → which rack, how many → edit → submit ---------- */
-let pickTimer = null;
-function pickInput(v) { S.pick.text = v; clearTimeout(pickTimer); pickTimer = setTimeout(() => { pickRead(); }, 350); }
-async function pickRead() {
-  const P = S.pick; const txt = String(P.text || '').trim();
-  P.alloc = {}; P.pick = {}; P.off = {};
-  if (!txt) { P.res = null; render(); return; }
-  const msgs = pasteSplit(txt).filter(m => m.lines.some(l => l.trim()));
-  let saved = new Set(); try { (await S.B.moves(liteToday())).forEach(m => { if (!m.undone) (m.msgKeys || []).forEach(k => saved.add(k)); }); } catch (_) {}
-  const res = { parties: [], skipped: [], unread: [] }; const sw = skipWord();
-  msgs.forEach((m, mi) => {
-    const rd = aldDReadMessage(m, sw); if (rd.deleted) return;
-    const key = msgKey(m); const why = rd.from ? rd.from : rd.cancel ? 'Cancelled' : saved.has(key) ? 'Already saved today' : '';
-    const party = { party: rd.party || '(no party)', key, entries: [], why };
-    rd.unread.forEach(u => res.unread.push(u));
-    rd.items.forEach((it, i) => { if (why) res.skipped.push({ text: it.text, why }); else if (it.rdc) res.skipped.push({ text: it.text, why: sw }); else party.entries.push({ id: 'p' + mi + '_' + i, it }); });
-    if (party.entries.length || why) res.parties.push(party);
-  });
-  P.res = res; pickPlan(); render();
-}
-/* resolve every line; default allocation = biggest rack first (keeps what the user already typed) */
-function pickPlan() {
-  const P = S.pick; if (!P.res) return; const used = new Map();
-  for (const g of P.res.parties) for (const e of g.entries) {
-    let r;
-    if (P.pick[e.id]) { const cand = S.rows.filter(x => aldDNum(x.code) === aldDNum(e.it.code)); r = aldDTake(P.pick[e.id], e.it.qty, cand, x => Math.max(0, x.qty), used, null); r.picked = true; }
-    else r = aldDResolve(e.it, S.rows, x => Math.max(0, x.qty), used);
-    if (r.status === 'ask' || r.picked) { const cand = S.rows.filter(x => aldDNum(x.code) === aldDNum(e.it.code)); const all = {}; cand.forEach(x => { all[aldDSku(x)] = x; }); r.options = Object.keys(all).map(k => ({ key: k, code: all[k].code, finish: all[k].finish, thickness: all[k].thickness })); }
-    e.r = r;
-    if (r.item && !P.alloc[e.id]) { P.alloc[e.id] = {}; (r.lines || []).forEach(l => { P.alloc[e.id][l.r.rack] = l.q; }); }
-  }
-}
-function pickItemOf(e) { return e.r && e.r.item ? S.items.get(itemKey(e.r.item.code, e.r.item.finish, e.r.item.thickness)) : null; }
-function pickSum(e) { return Object.values(S.pick.alloc[e.id] || {}).reduce((s, v) => s + (num(v) || 0), 0); }
-function pickTotal() { const P = S.pick; let t = 0; if (P.res) for (const g of P.res.parties) for (const e of g.entries) if (!P.off[e.id] && pickItemOf(e)) t += pickSum(e); return t; }
-function pickPage() {
-  const P = S.pick, res = P.res;
-  const top = `<div class="card"><label>Roll group ka message paste karein</label>
-    <textarea id="pkText" class="inp ta pk" placeholder="Party naam\n618 UL 10 sheet\n715 MT 5 sheet (.72mm)" oninput="pickInput(this.value)">${esc(P.text)}</textarea>
-    ${P.text ? `<button class="ghost sm" onclick="S.pick={text:'',res:null,alloc:{},pick:{},off:{}};render();setTimeout(()=>{const e=$('pkText');e&&e.focus()},0)">Clear</button>` : ''}</div>`;
-  if (!res) return top + `<p class="small muted">Message paste karte hi neeche list aayegi: har item kis rack se kitna nikalna hai. Badalna ho to badal dein, phir Submit.</p>`;
-  const tot = pickTotal();
-  const card = g => `<div class="card pkc"><div class="pkh"><b>${esc(g.party)}</b>${g.why ? `<span class="tag un">${esc(g.why)}</span>` : ''}</div>${g.entries.map(pickLine).join('')}</div>`;
-  return top + res.parties.map(card).join('')
-    + (res.unread.length ? `<div class="card warnbox small"><b>Samajh nahi aaya:</b>${res.unread.map(u => `<div>${esc(u)}</div>`).join('')}<div class="muted">Inko Manual se less karein.</div></div>` : '')
-    + (res.skipped.length ? `<details class="card"><summary><b>Less nahi hoga (${res.skipped.length})</b></summary>${res.skipped.map(x => `<div class="small li2"><span>${esc(x.text)}</span><em>${esc(x.why)}</em></div>`).join('')}</details>` : '')
-    + `<div class="sticky"><button class="big red" onclick="pickSubmit()" ${S.busy || !tot ? 'disabled' : ''}>✓ Submit — less ${fmt(tot)} sheets</button></div>`;
-}
-function pickLine(e) {
-  const P = S.pick, r = e.r || {}, it = pickItemOf(e), off = !!P.off[e.id];
-  const head = `<div class="pkl-h"><span><b>${esc(it ? it.code + ' ' + it.finish : e.it.text)}</b>${it ? ` <small>${esc(it.thickness)}</small>` : ''}</span><span class="pk-want">chahiye <b>${fmt(e.it.qty)}</b></span>
-     ${it ? `<button class="x" title="${off ? 'Wapas lo' : 'Is line ko chhodo'}" onclick="S.pick.off['${e.id}']=${!off};render()">${off ? '↺' : '✕'}</button>` : ''}</div>`;
-  let body = '';
-  if (r.options && (r.status === 'ask' || r.picked)) body += `<select class="inp sm-inp" onchange="S.pick.pick['${e.id}']=this.value;delete S.pick.alloc['${e.id}'];pickPlan();render()"><option value="">— item chunein (${esc(r.why || '')}) —</option>${r.options.map(o => `<option value="${esc(o.key)}" ${P.pick[e.id] === o.key ? 'selected' : ''}>${esc(o.code)} ${esc(o.finish)} ${esc(o.thickness)}</option>`).join('')}</select>`;
-  if (!it) return `<div class="pkl"><div class="pkl-h"><span><b>${esc(e.it.text)}</b></span><span class="tag ${r.status === 'notfound' ? 'un' : 'out'}">${r.status === 'notfound' ? 'stock mein nahi' : r.status === 'nostock' ? 'stock 0' : 'chunein'}</span></div>${body}</div>`;
-  const al = P.alloc[e.id] || {}; const sum = pickSum(e);
-  const racks = it.racks.filter(x => x.qty > 0 || al[x.rack]);
-  body += `<div class="pkr">${racks.map(x => `<div class="pkr-r ${num(al[x.rack]) > 0 ? 'on' : ''}"><span class="sl-r ${x.rack === LITE_TBD ? 'tbd' : ''}">${esc(rl(x.rack))}</span><small>${fmt(x.qty)} hai</small><input id="pk_${e.id}_${esc(x.rack)}" class="inp sm-inp" inputmode="decimal" value="${esc(al[x.rack] || '')}" placeholder="0" oninput="pickAlloc('${e.id}',${jsq(x.rack)},this.value)"></div>`).join('')}</div>
-    <div id="pks_${e.id}" class="small ${sum === e.it.qty ? 'muted' : 'warn'}">${pickSumText(e)}</div>`;
-  return `<div class="pkl ${off ? 'dim' : ''}">${head}${body}</div>`;
-}
-function pickSumText(e) { const s = pickSum(e), w = e.it.qty; return s === w ? `✓ ${fmt(s)} sheets` : s < w ? `${fmt(s)} of ${fmt(w)} — ${fmt(w - s)} kam (stock ${e.r && e.r.status === 'short' ? 'kam hai' : 'ya rack badlo'})` : `${fmt(s)} — ${fmt(s - w)} zyada`; }
-function pickAlloc(id, rack, v) {
-  const P = S.pick; P.alloc[id] = P.alloc[id] || {}; P.alloc[id][rack] = v;
-  let e = null; for (const g of P.res.parties) for (const x of g.entries) if (x.id === id) e = x;
-  const el = $('pks_' + id); if (el && e) { el.textContent = pickSumText(e); el.className = 'small ' + (pickSum(e) === e.it.qty ? 'muted' : 'warn'); }
-  const b = document.querySelector('.sticky .big'); if (b) { const t = pickTotal(); b.textContent = `✓ Submit — less ${fmt(t)} sheets`; b.disabled = !t; }
-}
-async function pickSubmit() {
-  const P = S.pick; if (!P.res) return;
-  const lines = [], keys = new Set(), parties = new Set(), need = new Map();
-  for (const g of P.res.parties) for (const e of g.entries) {
-    const it = pickItemOf(e); if (!it || P.off[e.id]) continue;
-    for (const [rack, v] of Object.entries(P.alloc[e.id] || {})) {
-      const q = num(v); if (!(q > 0)) continue;
-      const row = it.racks.find(x => x.rack === rack); const k = row ? row.id : rack;
-      need.set(k, (need.get(k) || 0) + q);
-      if (!row || need.get(k) > row.qty + 1e-9) return toast(`${it.code} ${it.finish}: ${rl(rack)} mein sirf ${fmt(row ? row.qty : 0)} hai.`, true);
-      lines.push({ code: it.code, finish: it.finish, thickness: it.thickness, rack, delta: -q, party: g.party });
-    }
-    keys.add(g.key); parties.add(g.party);
-  }
-  if (!lines.length) return toast('Kuch less karne ko nahi.', true);
-  S.busy = true; render();
-  try {
-    await S.B.apply(lines, { type: 'LESS', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: 'Pick list · ' + [...parties].join(', ').slice(0, 70), msgKeys: [...keys] });
-    toast(`✓ Less ho gaya: −${fmt(-lines.reduce((s, l) => s + l.delta, 0))} (${[...parties].join(', ').slice(0, 40)})`);
-    S.pick = { text: '', res: null, alloc: {}, pick: {}, off: {} };
-  } catch (e) { toast('Not saved: ' + (e.message || e), true); }
-  S.busy = false; render(); setTimeout(() => { const el = $('pkText'); el && el.focus(); }, 0);
-}
-
 /* ---------- less (manual) ---------- */
 function pendingLess(rowId) { return S.less.list.filter(l => l.rowId === rowId).reduce((s, l) => s + l.q, 0); }
 function lessFree(r) { return Math.max(0, r.qty - pendingLess(r.id)); }
@@ -1127,8 +1164,7 @@ function lessPlan(total) {
 }
 function lessPage() {
   const f = S.less;
-  const tabs = `<div class="tabs three"><button class="${f.tab === 'pick' ? 'on' : ''}" onclick="S.less.tab='pick';render()">${ic('paste')} Pick list</button><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.less.tab='manual';render()">${ic('pen')} Manual</button><button class="${f.tab === 'paste' ? 'on' : ''}" onclick="S.less.tab='paste';render()">${ic('cal')} Poora din</button></div>`;
-  if (f.tab === 'pick') return header('Less', true) + tabs + pickPage();
+  const tabs = `<div class="tabs"><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.less.tab='manual';render()">${ic('pen')} Manual</button><button class="${f.tab === 'paste' ? 'on' : ''}" onclick="S.less.tab='paste';render()">${ic('cal')} Poora din</button></div>`;
   if (f.tab === 'paste') return header('Less', true) + tabs + pastePage();
   const it = S.items.get(f.item);
   const sumAlloc = Object.values(f.alloc).reduce((s, v) => s + (num(v) || 0), 0);
