@@ -89,6 +89,7 @@ details summary{cursor:pointer;padding:4px 0}
 .pv{max-height:320px;overflow:auto;border:1px solid #e6ecf1;border-radius:8px;padding:4px 8px}.pvr{padding:5px 0;border-bottom:1px solid #f0f3f6;font-size:14px}.pvr span{display:block}
 .bl{padding:10px 0;border-top:1px solid #edf1f4}.blt{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}.bl .row2 label{margin-top:4px}
 .filebtn{display:flex;align-items:center;justify-content:center;margin:0;cursor:pointer}
+.tile.solo{width:100%;height:150px}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -421,6 +422,7 @@ const jsq = s => esc(JSON.stringify(String(s)));
 const num = v => { const n = Number(String(v == null ? '' : v).replace(/,/g, '').trim()); return Number.isFinite(n) ? n : NaN; };
 const fmt = n => { n = Math.round((Number(n) || 0) * 1000) / 1000; return String(n); };
 const isAdmin = () => !!(S.me && S.me.role === 'admin');
+const canEdit = () => !!(S.me && (S.me.role === 'admin' || S.me.role === 'staff'));
 function toast(t, bad) { S.toast = t; S.toastBad = !!bad; const el = $('toast'); if (el) { el.textContent = t; el.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => { el.className = 'toast'; }, bad ? 6000 : 3500); } }
 function itemKey(code, finish, thick) { return [liteCodeKey(code), liteNorm(finish), liteThick(thick)].join('~'); }
 function backDays() { return isAdmin() ? 35 : 7; }
@@ -493,6 +495,7 @@ function leaveDemo() { localStorage.removeItem('ald-lite-mode'); location.reload
 
 /* ---------- render ---------- */
 function go(v) {
+  if (!canEdit() && !['home', 'search'].includes(v)) v = 'search';
   S.view = v; window.scrollTo(0, 0);
   if (v === 'today') { S.today.day = S.today.day || liteToday(); loadToday(); }
   if (v === 'users') loadUsers();
@@ -559,6 +562,8 @@ async function logout() { if (S.less.list.length || S.inw.list.length) { if (!co
 /* ---------- home ---------- */
 function homePage() {
   const tot = S.rows.reduce((s, r) => s + r.qty, 0);
+  if (!canEdit()) return header('Stock Lite') + `<div class="stats"><div><b>${S.items.size}</b><span>items</span></div><div><b>${fmt(tot)}</b><span>sheets</span></div><div><b>${allRacks().length}</b><span>racks</span></div></div>
+    <button class="tile t-search solo" onclick="go('search')"><i>🔍</i><b>Stock dekho</b><span>Code likho → rack-wise qty</span></button><p class="ver">View only · ${LITE_VERSION}</p>`;
   return header('Stock Lite') + `<div class="stats"><div><b>${S.items.size}</b><span>items</span></div><div><b>${fmt(tot)}</b><span>sheets</span></div><div><b>${allRacks().length}</b><span>racks</span></div></div>
   <div class="tiles">
     <button class="tile t-search" onclick="go('search')"><i>🔍</i><b>Stock</b><span>Search code</span></button>
@@ -914,10 +919,10 @@ function usersPage() {
   return header('👤 Users', true) + `<div class="card"><b>Add user</b>
     <label>Name</label><input id="uName" class="inp" maxlength="40">
     <label>Login ID (mobile number or short name)</label><input id="uId" class="inp" maxlength="40" autocapitalize="off">
-    <div class="row2"><div><label>PIN (6+ digits)</label><input id="uPin" class="inp" inputmode="numeric" maxlength="20"></div><div><label>Role</label><select id="uRole" class="inp"><option value="staff">Staff</option><option value="admin">Admin</option></select></div></div>
+    <div class="row2"><div><label>PIN (6+ digits)</label><input id="uPin" class="inp" inputmode="numeric" maxlength="20"></div><div><label>Role</label><select id="uRole" class="inp"><option value="staff">Staff (stock in / out)</option><option value="viewer">View only (sirf stock dekhna)</option><option value="admin">Admin</option></select></div></div>
     <button class="big green" onclick="addUser()" ${S.busy ? 'disabled' : ''}>+ Add user</button>
-    <p class="small muted">Staff: search, inward, less, rack shift, undo own entries of today. Admin: also users, stock upload, settings, any undo, 35 days back.</p></div>
-    ${U == null ? `<p class="muted center">Loading…</p>` : U.map(u => `<div class="card urow ${u.active ? '' : 'dim'}"><div><b>${esc(u.name)}</b><span class="muted"> · ${esc(u.login || '')}</span><div class="small"><span class="tag ${u.role === 'admin' ? 'sh' : 'in'}">${esc(u.role)}</span> ${u.active ? '' : '<span class="tag un">off</span>'}</div></div>
+    <p class="small muted">View only: sirf stock search. Staff: search, inward, less, rack shift, undo own entries of today. Admin: also users, stock upload, settings, any undo, 35 days back.</p></div>
+    ${U == null ? `<p class="muted center">Loading…</p>` : U.map(u => `<div class="card urow ${u.active ? '' : 'dim'}"><div><b>${esc(u.name)}</b><span class="muted"> · ${esc(u.login || '')}</span><div class="small"><span class="tag ${u.role === 'admin' ? 'sh' : u.role === 'viewer' ? 'un' : 'in'}">${esc(u.role === 'viewer' ? 'view only' : u.role)}</span> ${u.active ? '' : '<span class="tag un">off</span>'}</div></div>
       ${u.uid !== S.me.uid ? `<button class="ghost sm" onclick="toggleUser('${esc(u.uid)}',${!u.active})">${u.active ? 'Switch off' : 'Switch on'}</button>` : `<span class="small muted">you</span>`}</div>`).join('')}
     <p class="small muted">Forgot PIN? Switch the old login off and add the person again with a new login ID.</p>`;
 }
