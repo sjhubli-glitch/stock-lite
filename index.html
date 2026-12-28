@@ -272,11 +272,20 @@ function liteFirebaseBackend(cfg) {
     signOut() { return auth.signOut(); },
     async isSetup() { const d = await db.doc('meta/setup').get(); return d.exists; },
     async setupFirst(name, id, pin) {
-      const c = await auth.createUserWithEmailAndPassword(liteLoginEmail(id), String(pin));
-      const b = db.batch();
-      b.set(db.doc('users/' + c.user.uid), { name, login: id, role: 'admin', active: true, at: Date.now() });
-      b.set(db.doc('meta/setup'), { at: Date.now(), by: c.user.uid });
-      await b.commit();
+      let c;
+      try { c = await auth.createUserWithEmailAndPassword(liteLoginEmail(id), String(pin)); }
+      catch (e) { if (!/already-in-use/.test(String(e.code || e.message))) throw e; c = await auth.signInWithEmailAndPassword(liteLoginEmail(id), String(pin)); }  // login made earlier, setup not finished
+      const uid = c.user.uid; let err = null;
+      for (let i = 0; i < 6; i++) {
+        try {
+          const b = db.batch();
+          b.set(db.doc('users/' + uid), { name, login: id, role: 'admin', active: true, at: Date.now() });
+          b.set(db.doc('meta/setup'), { at: Date.now(), by: uid });
+          await b.commit(); err = null; break;
+        } catch (e) { err = e; if (!/permission/i.test(String(e.code || e.message))) break; await new Promise(r => setTimeout(r, 700 + i * 300)); }
+      }
+      if (err) throw err;
+      return { uid, email: c.user.email };
     },
     async profile(uid) { const d = await db.doc('users/' + uid).get(); return d.exists ? { uid, ...d.data() } : null; },
     async settings() { const d = await db.doc('meta/settings').get(); return d.exists ? d.data() : {}; },
@@ -459,16 +468,25 @@ function useBackend(kind) {
   S.B.onAuth(async u => {
     if (S.unwatch) { try { S.unwatch(); } catch (_) {} S.unwatch = null; }
     S.user = u; S.me = null; S.loaded = false;
+    if (u && S.settingUp) return;            // doSetup() opens the app itself when setup is written
     if (!u) { S.view = 'login'; if (S.B.kind === 'cloud') { try { S.needSetup = !(await S.B.isSetup()); } catch (_) { S.needSetup = false; } } render(); return; }
-    try {
-      let me = await S.B.profile(u.uid);
-      for (let i = 0; !me && i < 4; i++) { await new Promise(r => setTimeout(r, 800)); me = await S.B.profile(u.uid); }  // first admin: profile is written just after sign-up
-      if (!me || !me.active) { await S.B.signOut(); toast(me ? 'This user is switched off. Ask the admin.' : 'This login is not added in Users. Ask the admin.', true); return; }
-      S.me = me; S.settings = await S.B.settings();
-    } catch (e) { toast('Could not open: ' + (e.message || e), true); return; }
+    await openFor(u);
+  });
+}
+/* a fresh sign-in can reach Firestore a moment before its login does → retry a few times */
+async function openFor(u) {
+    let me = null, lastErr = null;
+    for (let i = 0; i < 6; i++) {
+      try { me = await S.B.profile(u.uid); lastErr = null; if (me) break; }
+      catch (e) { lastErr = e; }
+      await new Promise(r => setTimeout(r, 700 + i * 300));
+    }
+    if (lastErr && !me) { toast('Could not open (profile): ' + (lastErr.message || lastErr), true); return; }
+    if (!me || !me.active) { await S.B.signOut(); toast(me ? 'This user is switched off. Ask the admin.' : 'This login is not added in Users. Ask the admin.', true); return; }
+    S.me = me;
+    try { S.settings = await S.B.settings(); } catch (e) { S.settings = {}; toast('Settings not loaded: ' + (e.message || e), true); }
     S.view = 'home'; render();
     S.unwatch = S.B.watchStock(maps => { rebuild(maps); if (!document.activeElement || !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) render(); else renderSoft(); }, e => toast('Stock not loading: ' + (e.message || e), true));
-  });
 }
 function demoStart() { useBackend('demo'); }
 function leaveDemo() { localStorage.removeItem('ald-lite-mode'); location.reload(); }
@@ -532,9 +550,9 @@ async function doSetup() {
   const n = $('suName').value.trim(), id = $('suId').value.trim(), pin = $('suPin').value.trim();
   if (!n || !id) return toast('Enter name and login ID.', true);
   if (pin.length < 6) return toast('PIN must be at least 6 digits.', true);
-  S.busy = true; render();
-  try { await S.B.setupFirst(n, id, pin); S.needSetup = false; } catch (e) { toast('Setup failed: ' + (e.message || e), true); }
-  S.busy = false;
+  S.busy = true; S.settingUp = true; render();
+  try { const u = await S.B.setupFirst(n, id, pin); S.needSetup = false; S.settingUp = false; S.busy = false; S.user = u; await openFor(u); }
+  catch (e) { S.settingUp = false; S.busy = false; toast(/wrong-password|invalid-credential/i.test(String(e.code || e.message)) ? 'This login ID was already made with another PIN. Use the same PIN, or another login ID.' : 'Setup failed: ' + (e.message || e), true); render(); }
 }
 async function logout() { if (S.less.list.length || S.inw.list.length) { if (!confirm('Items in your list are not saved. Logout anyway?')) return; } await S.B.signOut(); }
 
