@@ -1,104 +1,163 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#17324d">
+<meta name="theme-color" content="#ffffff">
 <title>Stock Lite</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stock Lite">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;background:#eef2f5;color:#14212b;font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
-#app{max-width:560px;margin:0 auto;padding:10px 12px 90px}
-button{font:inherit;cursor:pointer;color:inherit}
+/* ===== Stock Lite — calm, app-like design ===== */
+:root{--bg:#f4f6f8;--card:#fff;--line:#e3e8ee;--text:#1d2733;--muted:#6b7785;--acc:#0f5e57;--acc-bg:#e8f2f1;--red:#b4232a;--red-bg:#fcecec;--amber:#9a5b00;--amber-bg:#fff4e0;--blue:#1e4f8a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh}
+#app{max-width:560px;margin:0 auto;padding:0 14px calc(90px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.45;cursor:not-allowed}
-.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 12px;min-height:48px}
-.t-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
-.t-txt{min-width:0}.t-txt b{display:block;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.t-txt span{display:block;font-size:12.5px;color:#5b6b78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.back{width:44px;height:44px;flex:0 0 44px;border-radius:12px;border:1.5px solid #c4d0d9;background:#fff;font-size:22px;font-weight:700}
-.card{background:#fff;border:1px solid #d9e2e9;border-radius:14px;padding:12px;margin:0 0 10px}
-.center{text-align:center}.muted{color:#5b6b78}.small{font-size:13px}
-label{display:block;font-size:13.5px;font-weight:600;color:#3b4b57;margin:10px 0 4px}
-.inp{display:block;width:100%;height:48px;border:1.5px solid #c4d0d9;border-radius:10px;padding:0 12px;font:inherit;background:#fff;color:#14212b}
-.inp:focus{outline:none;border-color:#0f766e;box-shadow:0 0 0 3px #0f766e22}
-.big-inp{height:54px;font-size:20px;font-weight:700}
-.sm-inp{height:42px;font-size:16px}
-.ta{height:150px;padding:10px 12px;resize:vertical;font-size:14px;line-height:1.35}
-.ro{display:flex;align-items:center;background:#f3f6f8;color:#3b4b57;font-size:14px}
+.ic{width:22px;height:22px;flex:0 0 22px;vertical-align:middle}
+h3{margin:0 0 4px;font-size:16px}
+
+/* app bar */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -14px 14px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;min-height:60px;background:var(--card);border-bottom:1px solid var(--line)}
+.t-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.t-txt{min-width:0}.t-txt b{display:block;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-txt span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;border:0;border-radius:12px;background:transparent;color:var(--text)}
+.iconbtn:active{background:var(--bg)}
+
+/* cards & text */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.center{text-align:center}.muted{color:var(--muted)}.small{font-size:13px}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:12px 0 5px}
+.card>label:first-child,.card>h3+label{margin-top:4px}
+
+/* inputs */
+.inp{display:block;width:100%;height:48px;border:1px solid #cfd7df;border-radius:10px;padding:0 12px;font-size:16px;background:#fff;color:var(--text)}
+.inp:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px #0f5e5720}
+.big-inp{height:52px;font-size:19px;font-weight:600}
+.sm-inp{height:42px}
+.ta{height:150px;padding:10px 12px;resize:vertical;font-size:14px;line-height:1.4}
+.ro{display:flex;align-items:center;background:var(--bg);color:var(--muted);font-size:14px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
-.big{display:block;width:100%;height:54px;margin-top:12px;border:0;border-radius:12px;background:#0f766e;color:#fff;font-size:18px;font-weight:800}
-.big.green{background:#0f766e}.big.red{background:#b42318}.big.blue{background:#1d4ed8}.big.dark{background:#17324d}
+
+/* buttons */
+.big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;margin-top:14px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-size:16px;font-weight:700}
+.big.green,.big.dark,.big.blue{background:var(--acc)}
+.big.red{background:var(--red)}
+.big:active{filter:brightness(.92)}
 .row2 .big{margin-top:0}
-.ghost{height:48px;padding:0 14px;border:1.5px solid #c4d0d9;border-radius:10px;background:#fff;font-weight:700;font-size:15px}
-.ghost.sm{height:38px;font-size:14px;padding:0 12px;margin-top:6px}
-.login{padding-top:8vh}.brand{font-size:30px;font-weight:900;text-align:center;margin-bottom:4px}.login>p{text-align:center;margin:0 0 14px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:0 0 10px}
-.stats>div{background:#fff;border:1px solid #d9e2e9;border-radius:12px;padding:8px 4px;text-align:center;min-width:0}
-.stats b{display:block;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stats span{display:block;font-size:12px;color:#5b6b78}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
-.tile{height:124px;border:0;border-radius:16px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px}
-.tile i{font-style:normal;font-size:34px;line-height:1;font-weight:900;color:#fff}.tile b{font-size:20px}.tile span{font-size:13px;opacity:.88}
-.t-search{background:#17324d}.t-in{background:#0f766e}.t-out{background:#b42318}.t-shift{background:#1d4ed8}
-.wide{display:block;width:100%;height:56px;border:1.5px solid #c4d0d9;border-radius:14px;background:#fff;font-size:17px;font-weight:800;margin-bottom:10px}
-.adm{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-.wide2{display:block;width:100%;min-height:50px;border:1.5px solid #c4d0d9;border-radius:12px;background:#fff;font-size:14.5px;font-weight:700;padding:4px 6px;margin-top:6px}
-.ver{text-align:center;font-size:12px;color:#8a99a5;margin-top:18px}
+.ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:48px;padding:0 14px;border:1px solid #cfd7df;border-radius:10px;background:#fff;font-weight:600;font-size:15px}
+.ghost.sm{height:38px;font-size:14px;padding:0 12px;margin-top:8px}
+.ghost .ic,.big .ic{width:18px;height:18px;flex-basis:18px}
+
+/* login */
+.login{padding-top:10vh}
+.brand{display:flex;align-items:center;justify-content:center;gap:10px;font-size:26px;font-weight:800;margin-bottom:6px}
+.logo{display:inline-flex;width:44px;height:44px;border-radius:12px;background:var(--acc);color:#fff;align-items:center;justify-content:center}
+.logo .ic{width:24px;height:24px}
+.login>p{text-align:center;margin:0 0 16px}
+
+/* home */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;margin:0 0 12px;overflow:hidden}
+.stats>div{padding:10px 4px;text-align:center;min-width:0;border-left:1px solid var(--line)}
+.stats>div:first-child{border-left:0}
+.stats b{display:block;font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats span{display:block;font-size:12px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.tile{height:112px;border:1px solid var(--line);border-radius:14px;background:var(--card);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:1px;padding:14px;text-align:left}
+.tile:active{background:#f7f9fa}
+.tile .ti{display:flex;width:40px;height:40px;border-radius:11px;background:var(--acc-bg);color:var(--acc);align-items:center;justify-content:center;margin-bottom:auto}
+.tile b{font-size:17px;font-weight:700}.tile>span:last-child{font-size:13px;color:var(--muted)}
+.menu{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 14px;border:0;border-top:1px solid var(--line);background:transparent;text-align:left}
+.mrow:first-child{border-top:0}.mrow:active{background:#f7f9fa}
+.mi{display:flex;width:36px;height:36px;border-radius:10px;background:var(--bg);color:var(--text);align-items:center;justify-content:center;flex:0 0 36px}
+.mi .ic{width:20px;height:20px}
+.mt{flex:1;min-width:0}.mt b{display:block;font-size:15.5px;font-weight:600}.mt small{display:block;font-size:12.5px;color:var(--muted)}
+.chev{font-size:24px;color:#a7b1bb;line-height:1}
+.warnrow .mi{background:var(--amber-bg);color:var(--amber)}.warnrow .mt small{color:var(--amber)}
+.ver{text-align:center;font-size:12px;color:#9aa5b0;margin-top:18px}
+
+/* chips */
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
-.chip{min-height:52px;min-width:96px;max-width:100%;padding:6px 12px;border:1.5px solid #c4d0d9;border-radius:12px;background:#fff;text-align:left;display:flex;flex-direction:column;justify-content:center}
-.chip b{font-size:16px;white-space:nowrap}.chip span{font-size:12px;color:#5b6b78;white-space:nowrap}
-.chip.sm{min-height:42px;min-width:64px;font-weight:700;align-items:center;justify-content:center}
-.chip.on{border-color:#0f766e;background:#e6f4f1;box-shadow:0 0 0 2px #0f766e55}
+.chip{min-height:50px;min-width:96px;max-width:100%;padding:6px 12px;border:1px solid #cfd7df;border-radius:10px;background:#fff;text-align:left;display:flex;flex-direction:column;justify-content:center}
+.chip b{font-size:15.5px;font-weight:700;white-space:nowrap}.chip span{font-size:12px;color:var(--muted);white-space:nowrap}
+.chip.sm{min-height:40px;min-width:60px;font-weight:600;align-items:center}
+.chip.on{border-color:var(--acc);background:var(--acc-bg);box-shadow:inset 0 0 0 1px var(--acc)}
 .chip.new{border-style:dashed}
+
+/* search results */
+.sres{padding:2px 14px}
+.sl{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);min-height:56px}
+.sl:first-child{border-top:0}
+.sl-i{min-width:0}.sl-i b{font-size:16px;font-weight:700;white-space:nowrap}.sl-i small{display:block;font-size:12.5px;color:var(--muted)}
+.sl-q{text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}.sl-q b{font-size:18px;color:var(--text)}
+.sl-r{min-width:76px;text-align:center;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:8px;padding:5px 8px;font-weight:700;font-size:13.5px;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.sl-r.tbd{background:var(--amber-bg);border-color:#f3d39a;color:var(--amber)}
+.sl-r.none{border:0;background:none;color:var(--muted);font-weight:500;font-size:12.5px;padding:0}
+.sl.tot{background:#fafbfc;margin:0 -14px;padding:8px 14px}.sl.tot .sl-i{font-size:13px;color:var(--muted)}
 .ih{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:baseline}
-.ih b{font-size:18px}.ih span{font-size:13px;color:#5b6b78}.ih em{font-style:normal;font-size:20px;font-weight:900;color:#0f766e;min-width:44px;text-align:right}
-.racks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.racks span{background:#f1f5f8;border:1px solid #dbe3ea;border-radius:8px;padding:4px 9px;font-size:14px}
-.rk{border:1px solid #d9e2e9;border-radius:10px;overflow:hidden;margin-top:10px}
-.rkh,.rkr{display:grid;grid-template-columns:1fr 80px 110px;gap:8px;align-items:center;padding:6px 10px}
-.rkh{background:#f3f6f8;font-size:12.5px;font-weight:700;color:#5b6b78}.rkr{border-top:1px solid #e6ecf1}
-.rkr span{text-align:right}
-.lh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.lh span{font-weight:900}
-.li,.li2{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #edf1f4}
-.li2{grid-template-columns:1fr auto}.li2 em{font-style:normal;color:#5b6b78}
-.li em,.plt em{font-style:normal;font-weight:900;white-space:nowrap}
-.x{width:36px;height:36px;border:1px solid #d9e2e9;border-radius:8px;background:#fff;font-weight:700}
-.plus{color:#0f766e}.minus{color:#b42318}.warn{color:#b45309}.ok{color:#b42318}.bad{color:#6b7280}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-.tabs button{height:50px;border:1.5px solid #c4d0d9;border-radius:12px;background:#fff;font-weight:800;font-size:15.5px}
-.tabs button.on{background:#17324d;border-color:#17324d;color:#fff}
-.party>b{display:block;font-size:16px;margin-bottom:2px}
-.pl{padding:8px 0;border-top:1px solid #edf1f4}.pl.dim{opacity:.55}
+.ih b{font-size:16px}.ih span{font-size:13px;color:var(--muted)}.ih em{font-style:normal;font-size:18px;font-weight:700;min-width:40px;text-align:right}
+
+/* less racks */
+.rk{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:12px}
+.rkh,.rkr{display:grid;grid-template-columns:1fr 70px 104px;gap:8px;align-items:center;padding:6px 10px}
+.rkh{background:var(--bg);font-size:12px;font-weight:600;color:var(--muted)}.rkr{border-top:1px solid var(--line)}
+.rkr span{text-align:right;color:var(--muted)}
+
+/* lists */
+.lh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.lh span{font-weight:700}
+.li,.li2{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.li2{grid-template-columns:1fr auto}.li2 em{font-style:normal;color:var(--muted)}
+.li em,.plt em{font-style:normal;font-weight:700;white-space:nowrap}
+.x{width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--muted)}
+.plus{color:var(--acc)}.minus{color:var(--red)}.warn{color:var(--amber)}.ok{color:var(--red)}.bad{color:var(--muted)}
+
+/* tabs = segmented control */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:12px;padding:4px;background:#e7ecf0;border-radius:12px}
+.tabs button{display:flex;align-items:center;justify-content:center;gap:6px;height:42px;border:0;border-radius:9px;background:transparent;font-weight:600;font-size:14.5px;color:var(--muted)}
+.tabs button .ic{width:18px;height:18px;flex-basis:18px}
+.tabs button.on{background:#fff;color:var(--text);box-shadow:0 1px 3px #0000001f}
+
+/* paste */
+.party>b{display:block;font-size:15.5px;margin-bottom:2px}
+.pl{padding:9px 0;border-top:1px solid var(--line)}.pl.dim{opacity:.5}
 .plt{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
 .pl select{margin-top:6px}
-.tick{display:flex;gap:8px;align-items:center;font-weight:500;margin:8px 0 0}.tick input{width:20px;height:20px}
-.warnbox{background:#fff7ed;border-color:#fed7aa}
+.tick{display:flex;gap:8px;align-items:center;font-weight:500;color:var(--text);margin:8px 0 0}.tick input{width:20px;height:20px;accent-color:var(--acc)}
+.warnbox{background:var(--amber-bg);border-color:#f3d39a}
 details summary{cursor:pointer;padding:4px 0}
-.sticky{position:sticky;bottom:8px;z-index:5}.sticky .big{box-shadow:0 6px 18px #0003}
-.mv .mvh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mv.dim{opacity:.55}
-.tag{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:2px 7px;background:#eef2f5}
-.tag.in{background:#dcfce7;color:#166534}.tag.out{background:#fee2e2;color:#991b1b}.tag.sh{background:#dbeafe;color:#1e40af}.tag.un{background:#e5e7eb;color:#374151}
-.urow{display:flex;justify-content:space-between;align-items:center;gap:8px}.urow.dim{opacity:.6}
-.toast{opacity:0;pointer-events:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(140%);max-width:92%;background:#14532d;color:#fff;padding:12px 16px;border-radius:12px;font-weight:700;transition:transform .25s,opacity .25s;z-index:50;box-shadow:0 8px 20px #0004}
-.toast.bad{background:#991b1b}.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
-@media (max-width:380px){.tile{height:110px}.adm{grid-template-columns:1fr 1fr}.rkh,.rkr{grid-template-columns:1fr 64px 96px}}
-.wide.tbd{background:#fff7ed;border-color:#f59e0b;color:#92400e}
-.tbr{display:grid;grid-template-columns:1fr 90px 56px;gap:8px;margin-top:8px}.tbr .big{margin:0;height:48px}
-.pv{max-height:320px;overflow:auto;border:1px solid #e6ecf1;border-radius:8px;padding:4px 8px}.pvr{padding:5px 0;border-bottom:1px solid #f0f3f6;font-size:14px}.pvr span{display:block}
-.bl{padding:10px 0;border-top:1px solid #edf1f4}.blt{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}.bl .row2 label{margin-top:4px}
-.filebtn{display:flex;align-items:center;justify-content:center;margin:0;cursor:pointer}
-.tile.solo{width:100%;height:150px}
-.sres{padding:4px 12px}
-.sl{display:grid;grid-template-columns:1fr 96px 96px;gap:8px;align-items:center;padding:10px 0;border-top:1px solid #edf1f4;min-height:52px}
-.sl:first-child{border-top:0}
-.sl-i{min-width:0}.sl-i b{font-size:17px;white-space:nowrap}.sl-i small{display:block;font-size:12.5px;color:#5b6b78}
-.sl-q{text-align:right;font-size:13px;color:#5b6b78;white-space:nowrap}.sl-q b{font-size:19px;color:#0f766e}
-.sl-r{justify-self:end;background:#17324d;color:#fff;border-radius:8px;padding:6px 10px;font-weight:800;font-size:14px;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
-.sl-r.tbd{background:#f59e0b;color:#1f1300}.sl-r.none{background:none;color:#5b6b78;font-weight:600;font-size:12.5px;padding:0}
-.sl.tot{background:#f6f9fb;margin:0 -12px;padding:8px 12px}.sl.tot .sl-i{font-size:13px;color:#5b6b78}
+.sticky{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5}.sticky .big{box-shadow:0 6px 18px #0002}
+
+/* history */
+.mv .mvh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.mv.dim{opacity:.5}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--bg);color:var(--muted)}
+.tag.in{background:var(--acc-bg);color:var(--acc)}.tag.out{background:var(--red-bg);color:var(--red)}.tag.sh{background:#e9f0f8;color:var(--blue)}.tag.un{background:#eceff2;color:#4b5563}
+.urow{display:flex;justify-content:space-between;align-items:center;gap:8px}.urow.dim{opacity:.55}
 .cbtn{display:flex;gap:8px;flex-shrink:0}.cbtn .ghost.sm{margin-top:0}
+
+/* rack lagana / bill / upload preview */
+.tbr{display:grid;grid-template-columns:1fr 84px 52px;gap:8px;margin-top:10px}.tbr .big{margin:0;height:48px}
+.pv{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px}.pvr{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.pvr span{display:block}
+.bl{padding:10px 0;border-top:1px solid var(--line)}.blt{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}.bl .row2 label{margin-top:4px}
+.filebtn{display:flex;align-items:center;justify-content:center;margin:0;cursor:pointer;color:var(--text)}
+
+/* toast */
+.toast{opacity:0;pointer-events:none;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);max-width:92%;background:#1f3b36;color:#fff;padding:12px 16px;border-radius:12px;font-weight:600;font-size:15px;transition:transform .2s,opacity .2s;z-index:50;box-shadow:0 8px 20px #0003}
+.toast.bad{background:#8f1d22}.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+@media (max-width:370px){.tile{height:104px}.rkh,.rkr{grid-template-columns:1fr 60px 92px}.sl{gap:8px}}
+@media (min-width:700px){#app{padding-top:16px}.top{margin:0 0 14px;border:1px solid var(--line);border-radius:14px;position:sticky;top:10px}}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -458,6 +517,30 @@ function minDay() { const d = new Date(); d.setDate(d.getDate() - backDays()); r
 function dayLabel(d) { const [y, m, dd] = String(d).split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' }); }
 function tm(t) { return new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); }
 
+/* simple line icons (one colour, follow the text colour) */
+const IC = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  shift: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .7 3 2.6 3 6"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  pin: '<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+  building: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M11 21v-3h2v3"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  out: '<path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9"/>',
+  print: '<path d="M7 9V4h10v5M7 17H5v-6h14v6h-2M7 14h10v6H7z"/>',
+  down: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',
+  file: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>',
+  paste: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/>',
+  pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  play: '<path d="M8 5v14l11-7z"/>',
+};
+const ic = (n, cls) => `<svg class="ic ${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+
 /* ---------- stock cache ---------- */
 function rebuild(maps) {
   S.maps = maps; const rows = []; const items = new Map();
@@ -535,8 +618,8 @@ async function loadCompanies() { S.companies = null; render(); try { S.companies
 function backToCompanies() { if (S.unwatch) { try { S.unwatch(); } catch (_) {} S.unwatch = null; } S.cid = ''; S.view = 'companies'; S.loaded = true; S.settings = {}; render(); loadCompanies(); }
 function companiesPage() {
   const L = S.companies;
-  return `<div class="top"><div class="t-left"><div class="t-txt"><b>🏢 Companies</b><span>Super Admin · ${esc(S.me.name)}</span></div></div><button class="ghost sm" onclick="logout()">Logout</button></div>
-   <div class="card"><b>+ Create company</b>
+  return `<header class="top"><div class="t-left"><div class="t-txt"><b>Companies</b><span>Super Admin · ${esc(S.me.name)}</span></div></div><button class="iconbtn" onclick="logout()" aria-label="Logout" title="Logout">${ic('out')}</button></header>
+   <div class="card"><h3>New company</h3>
     <label>Company / godown name</label><input id="coName" class="inp" maxlength="50">
     <label>Admin name (client)</label><input id="coAdm" class="inp" maxlength="40">
     <div class="row2"><div><label>Admin mobile</label><input id="coMob" class="inp" inputmode="numeric" maxlength="14"></div><div><label>PIN (6+ digits)</label><input id="coPin" class="inp" inputmode="numeric" maxlength="20"></div></div>
@@ -571,8 +654,9 @@ function go(v) {
   render();
 }
 function header(title, back) {
-  return `<div class="top"><div class="t-left">${back ? `<button class="back" onclick="go('home')" aria-label="Back">←</button>` : ''}<div class="t-txt"><b>${esc(title)}</b><span>${esc(S.settings.firm || S.coName || 'Stock Lite')} · ${esc(S.me ? S.me.name : '')}${S.me && S.me.super ? ' (Super)' : ''}${S.B && S.B.kind === 'demo' ? ' · DEMO' : ''}</span></div></div>
-    ${back ? '' : (S.me && S.me.super ? `<button class="ghost sm" onclick="backToCompanies()">🏢 Companies</button>` : `<button class="ghost sm" onclick="logout()">Logout</button>`)}</div>`;
+  const sub = back ? (S.settings.firm || S.coName || 'Stock Lite') : (S.me ? S.me.name + (S.me.super ? ' · Super Admin' : S.me.role === 'viewer' ? ' · View only' : S.me.role === 'staff' ? ' · Staff' : ' · Admin') : '');
+  return `<header class="top"><div class="t-left">${back ? `<button class="iconbtn" onclick="go('home')" aria-label="Back">${ic('back')}</button>` : ''}<div class="t-txt"><b>${esc(title)}</b><span>${esc(sub)}${S.B && S.B.kind === 'demo' ? ' · DEMO' : ''}</span></div></div>
+    ${back ? '' : (S.me && S.me.super ? `<button class="iconbtn" onclick="backToCompanies()" aria-label="Companies" title="Companies">${ic('building')}</button>` : `<button class="iconbtn" onclick="logout()" aria-label="Logout" title="Logout">${ic('out')}</button>`)}</header>`;
 }
 function render() {
   const app = $('app'); if (!app) return;
@@ -594,18 +678,18 @@ let softHtml = null;
 function loginPage() {
   const cloud = S.B && S.B.kind === 'cloud';
   if (!S.B) {
-    return `<div class="login"><div class="brand">📦 Stock Lite</div><p class="muted">Simple godown stock: search, inward, less, rack shift.</p>
+    return `<div class="login"><div class="brand"><span class="logo">${ic('file')}</span>Stock Lite</div><p class="muted">Simple godown stock: search, inward, less, rack shift.</p>
       <div class="card"><b>Not connected to a database yet.</b><p class="small muted">GitHub: paste the Firebase config in <b>firebase-config.js</b>. Firebase Hosting: it connects by itself. See SETUP_GUIDE.</p>
-      <button class="big" onclick="demoStart()">▶ Try demo (on this device)</button><p class="small muted">Demo login: <b>admin</b> · PIN <b>123456</b></p></div></div>`;
+      <button class="big" onclick="demoStart()">Try demo (on this device)</button><p class="small muted">Demo login: <b>admin</b> · PIN <b>123456</b></p></div></div>`;
   }
   if (cloud && S.needSetup) {
-    return `<div class="login"><div class="brand">📦 Stock Lite</div><div class="card"><b>First time setup — create the Super Admin</b><p class="small muted">Only once. The Super Admin makes the companies.</p>
+    return `<div class="login"><div class="brand"><span class="logo">${ic('file')}</span>Stock Lite</div><div class="card"><b>First time setup — create the Super Admin</b><p class="small muted">Only once. The Super Admin makes the companies.</p>
       <label>Your name</label><input id="suName" class="inp" maxlength="40">
       <label>Your mobile number</label><input id="suId" class="inp" inputmode="numeric" maxlength="14">
       <label>PIN (6 digits or more)</label><input id="suPin" class="inp" type="password" inputmode="numeric" maxlength="20">
       <button class="big" onclick="doSetup()" ${S.busy ? 'disabled' : ''}>Create admin</button></div></div>`;
   }
-  return `<div class="login"><div class="brand">📦 Stock Lite</div><p class="muted">${esc(S.settings.firm || '')}</p><div class="card">
+  return `<div class="login"><div class="brand"><span class="logo">${ic('file')}</span>Stock Lite</div><p class="muted">${esc(S.settings.firm || '')}</p><div class="card">
     <label>Mobile number</label><input id="liId" class="inp" maxlength="40" inputmode="${S.B.kind === 'demo' ? 'text' : 'numeric'}" autocapitalize="off" autocomplete="username" placeholder="${S.B.kind === 'demo' ? 'admin' : '10 digit mobile'}">
     <label>PIN</label><input id="liPin" class="inp" type="password" inputmode="numeric" maxlength="20" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
     <button class="big" onclick="doLogin()" ${S.busy ? 'disabled' : ''}>Login</button>
@@ -632,16 +716,20 @@ async function logout() { if (S.less.list.length || S.inw.list.length) { if (!co
 function homePage() {
   const tot = S.rows.reduce((s, r) => s + r.qty, 0);
   if (!canEdit()) { S.view = 'search'; setTimeout(() => { const el = $('sQ'); el && el.focus(); }, 0); return searchPage(); }
-  return header('Stock Lite') + `<div class="stats"><div><b>${S.items.size}</b><span>items</span></div><div><b>${fmt(tot)}</b><span>sheets</span></div><div><b>${allRacks().length}</b><span>racks</span></div></div>
+  const tbd = S.rows.filter(r => r.rack === LITE_TBD).length;
+  const row = (v, icon, t, sub, cls) => `<button class="mrow ${cls || ''}" onclick="go('${v}')"><span class="mi">${ic(icon)}</span><span class="mt"><b>${t}</b><small>${sub}</small></span><span class="chev">›</span></button>`;
+  return header(S.settings.firm || S.coName || 'Stock Lite') + `<div class="stats"><div><b>${S.items.size}</b><span>Items</span></div><div><b>${fmt(tot)}</b><span>Sheets</span></div><div><b>${allRacks().length}</b><span>Racks</span></div></div>
   <div class="tiles">
-    <button class="tile t-search" onclick="go('search')"><i>🔍</i><b>Stock</b><span>Search code</span></button>
-    <button class="tile t-in" onclick="go('inward')"><i>+</i><b>Inward</b><span>Maal aaya</span></button>
-    <button class="tile t-out" onclick="go('less')"><i>−</i><b>Less</b><span>Maal gaya</span></button>
-    <button class="tile t-shift" onclick="go('shift')"><i>⇄</i><b>Rack shift</b><span>Rack badlo</span></button>
+    <button class="tile" onclick="go('search')"><span class="ti">${ic('search')}</span><b>Stock</b><span>Search code</span></button>
+    <button class="tile" onclick="go('inward')"><span class="ti">${ic('plus')}</span><b>Inward</b><span>Maal aaya</span></button>
+    <button class="tile" onclick="go('less')"><span class="ti">${ic('minus')}</span><b>Less</b><span>Maal gaya</span></button>
+    <button class="tile" onclick="go('shift')"><span class="ti">${ic('shift')}</span><b>Rack shift</b><span>Rack badlo</span></button>
   </div>
-  ${S.rows.some(r => r.rack === LITE_TBD) ? `<button class="wide tbd" onclick="go('tbd')">📍 Rack lagana — ${S.rows.filter(r => r.rack === LITE_TBD).length} items in TBD</button>` : ''}
-  <button class="wide" onclick="go('today')">📅 Today's entries &amp; Undo</button>
-  ${isAdmin() ? `<div class="adm"><button class="wide2" onclick="go('users')">👤 Users</button><button class="wide2" onclick="go('upload')">📤 Upload stock</button><button class="wide2" onclick="go('settings')">⚙ Settings</button></div>` : ''}
+  <div class="menu">
+    ${tbd ? row('tbd', 'pin', 'Rack lagana', `${tbd} item${tbd > 1 ? "s" : ""} without rack (TBD)`, 'warnrow') : ''}
+    ${row('today', 'cal', "Today's entries", 'See, print, undo')}
+    ${isAdmin() ? row('users', 'users', 'Users', 'Staff and view-only logins') + row('upload', 'upload', 'Upload stock', 'Excel or Tally file') + row('settings', 'gear', 'Settings', 'Firm name, backup') : ''}
+  </div>
   <p class="ver">${LITE_VERSION}</p>`;
 }
 
@@ -653,7 +741,7 @@ function searchPage() {
     return `<div class="card sres">${list.map(it => it.racks.map(r => `<div class="sl"><span class="sl-i"><b>${esc(it.code)} ${esc(it.finish)}</b><small>${esc(it.thickness)}</small></span><span class="sl-q"><b>${fmt(r.qty)}</b> sheets</span><span class="sl-r ${r.rack === LITE_TBD ? 'tbd' : ''}">${r.rack === LITE_TBD ? 'TBD' : 'Rack ' + esc(r.rack)}</span></div>`).join('')
       + (it.racks.length > 1 ? `<div class="sl tot"><span class="sl-i">${esc(it.code)} ${esc(it.finish)} total</span><span class="sl-q"><b>${fmt(it.total)}</b> sheets</span><span class="sl-r none">${it.racks.length} racks</span></div>` : '')).join('')}</div>`;
   };
-  return header(canEdit() ? '🔍 Stock' : 'Stock Lite', canEdit()) + (canEdit() ? '' : `<p class="small muted">Code likho — jaise 618 ya 618 UL</p>`) + `<input id="sQ" class="inp big-inp" placeholder="Code…" value="${esc(S.search.q)}" autocomplete="off" oninput="S.search.q=this.value;renderSoft()"><div id="soft">${softHtml()}</div>`;
+  return header(canEdit() ? 'Stock' : (S.settings.firm || S.coName || 'Stock Lite'), canEdit()) + (canEdit() ? '' : `<p class="small muted">Code likho — jaise 618 ya 618 UL</p>`) + `<input id="sQ" class="inp big-inp" placeholder="Code…" value="${esc(S.search.q)}" autocomplete="off" oninput="S.search.q=this.value;renderSoft()"><div id="soft">${softHtml()}</div>`;
 }
 
 /* ---------- shared: item chips ---------- */
@@ -673,9 +761,9 @@ function inwardPage() {
   const f = S.inw; const it = S.items.get(f.item);
   const racksOfItem = it ? it.racks.map(r => r.rack) : [];
   const racks = [...new Set([...racksOfItem, ...allRacks()])].slice(0, 24);
-  const tabs = `<div class="tabs"><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.inw.tab='manual';render()">✍ Manual</button><button class="${f.tab === 'bill' ? 'on' : ''}" onclick="S.inw.tab='bill';render()">📄 Bill / file</button></div>`;
-  if (f.tab === 'bill') return header('+ Inward', true) + tabs + billPage();
-  return header('+ Inward', true) + tabs + `<div class="card">
+  const tabs = `<div class="tabs"><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.inw.tab='manual';render()">${ic('pen')} Manual</button><button class="${f.tab === 'bill' ? 'on' : ''}" onclick="S.inw.tab='bill';render()">${ic('file')} Bill / file</button></div>`;
+  if (f.tab === 'bill') return header('Inward', true) + tabs + billPage();
+  return header('Inward', true) + tabs + `<div class="card">
     <label>Code</label><input id="iCode" class="inp big-inp" value="${esc(f.code)}" placeholder="e.g. 618" autocomplete="off" oninput="S.inw.code=this.value;S.inw.item='';render()">
     ${itemChips(f.code, f.item, 'inwItem', true)}
     ${f.item === 'new' ? `<div class="row2"><div><label>Finish</label><input id="iFin" class="inp" value="${esc(f.finish)}" maxlength="12" oninput="S.inw.finish=this.value"></div><div><label>Thickness</label><input id="iThk" class="inp" value="${esc(f.thick)}" placeholder="1 mm" maxlength="12" oninput="S.inw.thick=this.value"></div></div>` : ''}
@@ -713,10 +801,10 @@ const TB = { rack: {}, qty: {} };
 function tbdPage() {
   const list = S.rows.filter(r => r.rack === LITE_TBD).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
   softHtml = null;
-  return header('📍 Rack lagana', true) + `<p class="small muted">These items have no rack yet (TBD). Type the rack, change qty if only part goes there, tap ✓.</p>
+  return header('Rack lagana', true) + `<p class="small muted">These items have no rack yet (TBD). Type the rack, change qty if only part goes there, tap ✓.</p>
    ${!list.length ? `<div class="card center">All items have a rack. ✓</div>` : list.slice(0, 150).map(r => { const id = r.id.replace(/[^A-Za-z0-9]/g, '_'); return `<div class="card tb"><div class="ih"><b>${esc(r.code)} ${esc(r.finish)}</b><span>${esc(r.thickness)}</span><em>${fmt(r.qty)}</em></div>
      <div class="tbr"><input id="tr_${id}" class="inp" placeholder="Rack" value="${esc(TB.rack[r.id] || '')}" oninput="TB.rack[${jsq(r.id)}]=this.value" autocomplete="off"><input id="tq_${id}" class="inp" inputmode="decimal" value="${esc(TB.qty[r.id] || fmt(r.qty))}" oninput="TB.qty[${jsq(r.id)}]=this.value"><button class="big blue" onclick="tbdSet(${jsq(r.id)})" ${S.busy ? 'disabled' : ''}>✓</button></div></div>`; }).join('')}
-   ${list.length > 150 ? `<p class="small muted center">Showing 150 of ${list.length}. Search a code in 🔍 Stock to find others.</p>` : ''}`;
+   ${list.length > 150 ? `<p class="small muted center">Showing 150 of ${list.length}. Search a code in Stock to find others.</p>` : ''}`;
 }
 async function tbdSet(id) {
   const r = S.rows.find(x => x.id === id); if (!r) return;
@@ -751,7 +839,7 @@ async function billFile(inp) { const f = inp.files && inp.files[0]; if (!f) retu
 function billPage() {
   const B = S.bill;
   return `<div class="card"><label>Paste bill lines (from PDF / WhatsApp / Excel)</label><textarea id="bText" class="inp ta" placeholder="e.g.\nMerino 715 MT 0.72mm 10 Pcs\n618 UL 1mm 25 sheets" oninput="S.bill.text=this.value">${esc(B.text)}</textarea>
-    <div class="row2"><label class="ghost filebtn">📄 Excel / CSV<input type="file" accept=".xlsx,.csv,.txt" onchange="billFile(this)" hidden></label><button class="big dark" onclick="billRead()">Read bill</button></div>
+    <div class="row2"><label class="ghost filebtn">${ic('file')} Excel / CSV<input type="file" accept=".xlsx,.csv,.txt" onchange="billFile(this)" hidden></label><button class="big dark" onclick="billRead()">Read bill</button></div>
     <p class="small muted">PDF bill: open it, select all (Ctrl+A), copy, paste here.</p></div>
     ${B.lines ? `<div class="card"><div class="lh"><b>${B.lines.length} items${B.file ? ' · ' + esc(B.file) : ''}</b><span class="plus">+${fmt(B.lines.reduce((s, l) => s + (num(l.qty) || 0), 0))}</span></div>
       ${B.lines.map((l, i) => `<div class="bl"><div class="blt"><span><b>${esc(l.code)} ${esc(l.finish)}</b> ${esc(l.thickness)} ${l.exists ? '' : '<span class="tag sh">new item</span>'}</span><button class="x" onclick="S.bill.lines.splice(${i},1);render()">✕</button></div>
@@ -759,7 +847,7 @@ function billPage() {
         <div class="row2"><div><label>Rack</label><input id="bR${i}" class="inp" value="${esc(l.rack)}" oninput="S.bill.lines[${i}].rack=this.value" autocomplete="off"></div><div><label>Qty</label><input id="bQ${i}" class="inp" inputmode="decimal" value="${esc(l.qty)}" oninput="S.bill.lines[${i}].qty=this.value"></div></div></div>`).join('')}
       ${B.unread && B.unread.length ? `<details><summary class="small warn">Not understood (${B.unread.length}) — add with Manual</summary>${B.unread.map(u => `<div class="small">${esc(u)}</div>`).join('')}</details>` : ''}
       <label>Note (supplier / bill no.)</label><input id="bNote" class="inp" maxlength="80" value="${esc(B.note)}" oninput="S.bill.note=this.value">
-      <p class="small muted">Rack not known yet? Leave <b>TBD</b> — set it later from 📍 Rack lagana.</p>
+      <p class="small muted">Rack not known yet? Leave <b>TBD</b> — set it later from Rack lagana.</p>
       <button class="big green" onclick="billSave()" ${S.busy || !B.lines.length ? 'disabled' : ''}>✓ Save inward</button></div>` : ''}`;
 }
 async function billSave() {
@@ -783,11 +871,11 @@ function lessPlan(total) {
 }
 function lessPage() {
   const f = S.less;
-  const tabs = `<div class="tabs"><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.less.tab='manual';render()">✍ Manual</button><button class="${f.tab === 'paste' ? 'on' : ''}" onclick="S.less.tab='paste';render()">📋 Paste messages</button></div>`;
-  if (f.tab === 'paste') return header('− Less', true) + tabs + pastePage();
+  const tabs = `<div class="tabs"><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.less.tab='manual';render()">${ic('pen')} Manual</button><button class="${f.tab === 'paste' ? 'on' : ''}" onclick="S.less.tab='paste';render()">${ic('paste')} Paste messages</button></div>`;
+  if (f.tab === 'paste') return header('Less', true) + tabs + pastePage();
   const it = S.items.get(f.item);
   const sumAlloc = Object.values(f.alloc).reduce((s, v) => s + (num(v) || 0), 0);
-  return header('− Less', true) + tabs + `<div class="card">
+  return header('Less', true) + tabs + `<div class="card">
     <label>Code</label><input id="lCode" class="inp big-inp" value="${esc(f.code)}" placeholder="e.g. 618 UL" autocomplete="off" oninput="S.less.code=this.value;S.less.item='';S.less.alloc={};render()">
     ${itemChips(f.code, f.item, 'lessItem', false)}
     ${it ? `<label>Total qty</label><input id="lQty" class="inp big-inp" inputmode="decimal" value="${esc(f.qty)}" oninput="lessQty(this.value)" onkeydown="if(event.key==='Enter')lessAdd()">
@@ -887,7 +975,7 @@ function pastePage() {
    ${res.dates.length && !res.msgs ? `<div class="card warnbox">No messages on ${esc(dayLabel(P.day))}. Found: ${res.dates.map(d => `<button class="chip sm" ${d < minDay() ? 'disabled' : ''} onclick="S.paste.day='${d}';pasteRead()">${esc(dayLabel(d))}</button>`).join(' ')}</div>` : ''}
    ${groups.map(g => `<div class="card party"><b>${esc(g.party)}</b>${g.list.map(e => pasteLine(e)).join('')}</div>`).join('')}
    ${res.unread.length ? `<div class="card warnbox"><b>Not understood (${res.unread.length})</b> — use Manual for these:${res.unread.map(u => `<div class="small">${esc(u.party)}: ${esc(u.text)}</div>`).join('')}</div>` : ''}
-   ${res.skipped.length ? `<details class="card"><summary><b>⏭ Not lessed (${res.skipped.length})</b></summary>${res.skipped.map(s => `<div class="small li2"><span>${esc(s.party)}: ${esc(s.text)}</span><em>${esc(s.why)}</em></div>`).join('')}</details>` : ''}
+   ${res.skipped.length ? `<details class="card"><summary><b>Not lessed (${res.skipped.length})</b></summary>${res.skipped.map(s => `<div class="small li2"><span>${esc(s.party)}: ${esc(s.text)}</span><em>${esc(s.why)}</em></div>`).join('')}</details>` : ''}
    <div class="sticky"><button class="big red" onclick="pasteSave()" ${S.busy || !tot ? 'disabled' : ''}>✓ Save — less ${fmt(tot)} sheets</button></div>`;
 }
 function pasteLine(e) {
@@ -949,24 +1037,24 @@ async function shSave() {
 /* ---------- today / undo / print ---------- */
 async function loadToday() { S.today.list = null; render(); try { S.today.list = (await S.B.moves(S.today.day)).sort((a, b) => b.at - a.at); } catch (e) { S.today.list = []; toast('Could not load: ' + (e.message || e), true); } render(); }
 function canUndo(m) { if (m.undone || m.type === 'UNDO' || m.type === 'IMPORT') return false; if (isAdmin()) return true; return m.by === S.me.uid && m.day === liteToday() && liteToday(new Date(m.at)) === liteToday(); }
-const TYPE = { IN: ['+ Inward', 'in'], LESS: ['− Less', 'out'], SHIFT: ['⇄ Shift', 'sh'], UNDO: ['↺ Undo', 'un'], IMPORT: ['📤 Upload', 'un'] };
+const TYPE = { IN: ['Inward', 'in'], LESS: ['Less', 'out'], SHIFT: ['Shift', 'sh'], UNDO: ['Undo', 'un'], IMPORT: ['Upload', 'un'] };
 function todayPage() {
   const T = S.today; const L = T.list;
   const body = L == null ? `<p class="muted center">Loading…</p>` : !L.length ? `<div class="card center muted">No entries on ${esc(dayLabel(T.day))}.</div>` :
     L.map(m => { const t = TYPE[m.type] || [m.type, '']; return `<div class="card mv ${m.undone ? 'dim' : ''}"><div class="mvh"><span class="tag ${t[1]}">${t[0]}</span><b>${tm(m.at)}</b><span class="muted">${esc(m.byName || '')}</span>${m.undone ? `<span class="tag un">undone</span>` : ''}</div>
       ${m.note ? `<div class="small">${esc(m.note)}</div>` : ''}
       ${(m.lines || []).map(l => `<div class="li"><span><b>${esc(l.code)} ${esc(l.finish)}</b> ${esc(l.thickness)} · ${esc(l.rack)}${l.party && m.type === 'LESS' && !m.note.includes(l.party) ? ` <i class="muted">${esc(l.party)}</i>` : ''}</span><em class="${l.delta < 0 ? 'minus' : 'plus'}">${l.delta < 0 ? '−' : '+'}${fmt(Math.abs(l.delta))}</em></div>`).join('')}
-      ${canUndo(m) ? `<button class="ghost sm" onclick="doUndo('${esc(m.id)}')">↺ Undo</button>` : ''}</div>`; }).join('');
+      ${canUndo(m) ? `<button class="ghost sm" onclick="doUndo('${esc(m.id)}')">${ic('undo')} Undo</button>` : ''}</div>`; }).join('');
   const less = (L || []).filter(m => m.type === 'LESS' && !m.undone).reduce((s, m) => s + m.lines.reduce((a, l) => a - l.delta, 0), 0);
   const inw = (L || []).filter(m => m.type === 'IN' && !m.undone).reduce((s, m) => s + m.lines.reduce((a, l) => a + l.delta, 0), 0);
-  return header('📅 Entries', true) + `<div class="card row2"><input id="tDay" class="inp" type="date" min="${minDay()}" max="${liteToday()}" value="${esc(T.day)}" onchange="S.today.day=this.value;loadToday()"><button class="ghost" onclick="printDay()" ${L && L.length ? '' : 'disabled'}>🖨 Print</button></div>
+  return header("Entries", true) + `<div class="card row2"><input id="tDay" class="inp" type="date" min="${minDay()}" max="${liteToday()}" value="${esc(T.day)}" onchange="S.today.day=this.value;loadToday()"><button class="ghost" onclick="printDay()" ${L && L.length ? '' : 'disabled'}>${ic('print')} Print</button></div>
    <div class="stats"><div><b class="plus">+${fmt(inw)}</b><span>inward</span></div><div><b class="minus">−${fmt(less)}</b><span>less</span></div><div><b>${L ? L.length : '…'}</b><span>entries</span></div></div>${body}`;
 }
 async function doUndo(id) {
   const m = (S.today.list || []).find(x => x.id === id); if (!m) return;
   if (!confirm('Undo this entry? The stock goes back.')) return;
   S.busy = true;
-  try { await S.B.undo(m, { uid: S.me.uid, name: S.me.name }); toast('↺ Undone'); } catch (e) { toast(e.message || String(e), true); }
+  try { await S.B.undo(m, { uid: S.me.uid, name: S.me.name }); toast('Undone'); } catch (e) { toast(e.message || String(e), true); }
   S.busy = false; loadToday();
 }
 function printDay() {
@@ -984,7 +1072,7 @@ async function loadUsers() { S.users = null; render(); try { S.users = (await S.
 function usersPage() {
   if (!isAdmin()) return header('Users', true) + `<div class="card">Admin only.</div>`;
   const U = S.users;
-  return header('👤 Users', true) + `<div class="card"><b>Add user</b>
+  return header('Users', true) + `<div class="card"><b>Add user</b>
     <label>Name</label><input id="uName" class="inp" maxlength="40">
     <label>Mobile number (login)</label><input id="uId" class="inp" inputmode="numeric" maxlength="14">
     <div class="row2"><div><label>PIN (6+ digits)</label><input id="uPin" class="inp" inputmode="numeric" maxlength="20"></div><div><label>Role</label><select id="uRole" class="inp"><option value="staff">Staff (stock in / out)</option><option value="viewer">View only (sirf stock dekhna)</option><option value="admin">Admin</option></select></div></div>
@@ -1008,10 +1096,10 @@ async function toggleUser(uid, on) { try { await S.B.setUser(uid, { active: on }
 
 /* ---------- settings (admin) ---------- */
 function settingsPage() {
-  return header('⚙ Settings', true) + `<div class="card"><label>Firm / godown name</label><input id="stFirm" class="inp" maxlength="50" value="${esc(S.settings.firm || '')}">
+  return header('Settings', true) + `<div class="card"><label>Firm / godown name</label><input id="stFirm" class="inp" maxlength="50" value="${esc(S.settings.firm || '')}">
     <label>Skip word (lines with this word are not lessed from pasted messages)</label><input id="stSkip" class="inp" maxlength="12" value="${esc(skipWord())}">
     <button class="big green" onclick="saveSettings()">Save</button></div>
-    <div class="card"><b>Download</b><button class="wide2" onclick="exportStock()">⬇ Stock list (CSV, opens in Excel)</button></div>
+    <div class="card"><b>Download</b><button class="wide2" onclick="exportStock()">${ic('down')} Stock list (CSV, opens in Excel)</button></div>
     ${S.B.kind === 'demo' ? `<div class="card"><b>Demo</b><p class="small muted">Demo data is only on this device.</p><button class="ghost" onclick="if(confirm('Delete all demo data?')){S.B.reset();location.reload()}">Reset demo data</button> <button class="ghost" onclick="leaveDemo()">Leave demo</button></div>` : ''}`;
 }
 async function saveSettings() {
@@ -1030,13 +1118,13 @@ function exportStock() {
 function uploadPage() {
   if (!isAdmin()) return header('Upload', true) + `<div class="card">Admin only.</div>`;
   const I = S.imp;
-  return header('📤 Upload stock', true) + `<div class="card"><p class="small">Excel (.xlsx) or CSV with columns <b>Code, Finish, Thickness, Rack, Qty</b> — <b>or</b> Tally Stock Summary exported to Excel (<b>Particulars</b> + <b>Quantity</b>). Rack empty → <b>TBD</b>.</p>
-    <button class="ghost" onclick="download('stock-template.csv','Code,Finish,Thickness,Rack,Qty\\n618,UL,1 mm,R12,10\\n715,MT,0.72 mm,T1,60\\n')">⬇ Template</button>
+  return header('Upload stock', true) + `<div class="card"><p class="small">Excel (.xlsx) or CSV with columns <b>Code, Finish, Thickness, Rack, Qty</b> — <b>or</b> Tally Stock Summary exported to Excel (<b>Particulars</b> + <b>Quantity</b>). Rack empty → <b>TBD</b>.</p>
+    <button class="ghost" onclick="download('stock-template.csv','Code,Finish,Thickness,Rack,Qty\\n618,UL,1 mm,R12,10\\n715,MT,0.72 mm,T1,60\\n')">${ic('down')} Template</button>
     <label>Choose file</label><input type="file" class="inp" accept=".xlsx,.csv,.txt" onchange="impFile(this)"></div>
     ${I && I.err ? `<div class="card warnbox">${esc(I.err)}</div>` : ''}
     ${I && I.rows ? `<div class="card"><b>${esc(I.file)}</b><div class="stats"><div><b>${I.rows.length}</b><span>rows</span></div><div><b>${fmt(I.rows.reduce((s, r) => s + r.qty, 0))}</b><span>sheets</span></div><div><b class="${I.bad.length ? 'warn' : ''}">${I.bad.length}</b><span>skipped</span></div></div>
       ${I.kind === 'names' ? `<p class="small">Tally names read → code / finish / thickness. Check a few below.</p>` : ''}
-      ${I.rows.filter(r => r.rack === LITE_TBD).length ? `<p class="small warn"><b>${I.rows.filter(r => r.rack === LITE_TBD).length} rows without rack → rack ${LITE_TBD}.</b> After upload use <b>📍 Rack lagana</b> on the home screen.</p>` : ''}
+      ${I.rows.filter(r => r.rack === LITE_TBD).length ? `<p class="small warn"><b>${I.rows.filter(r => r.rack === LITE_TBD).length} rows without rack → rack ${LITE_TBD}.</b> After upload use <b>Rack lagana</b> on the home screen.</p>` : ''}
       <details ${I.kind === 'names' ? 'open' : ''}><summary class="small">Preview (first 40)</summary><div class="pv">${I.rows.slice(0, 40).map(r => `<div class="pvr">${r.name ? `<span class="small muted">${esc(r.name)}</span>` : ''}<b>${esc(r.code)} ${esc(r.finish)}</b> ${esc(r.thickness)} · ${esc(r.rack)} · <b>${fmt(r.qty)}</b></div>`).join('')}</div></details>
       ${I.bad.length ? `<details><summary class="small">Skipped rows (${I.bad.length})</summary>${I.bad.slice(0, 200).map(b => `<div class="small">Row ${b.row}: ${esc(b.why)}</div>`).join('')}</details>` : ''}
       <label class="tick"><input type="radio" name="impMode" value="replace" ${I.mode === 'replace' ? 'checked' : ''} onchange="S.imp.mode='replace'"> <b>Fresh start</b> — delete old stock, keep only this file</label>
