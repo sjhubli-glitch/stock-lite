@@ -98,6 +98,7 @@ details summary{cursor:pointer;padding:4px 0}
 .sl-r{justify-self:end;background:#17324d;color:#fff;border-radius:8px;padding:6px 10px;font-weight:800;font-size:14px;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
 .sl-r.tbd{background:#f59e0b;color:#1f1300}.sl-r.none{background:none;color:#5b6b78;font-weight:600;font-size:12.5px;padding:0}
 .sl.tot{background:#f6f9fb;margin:0 -12px;padding:8px 12px}.sl.tot .sl-i{font-size:13px;color:#5b6b78}
+.cbtn{display:flex;gap:8px;flex-shrink:0}.cbtn .ghost.sm{margin-top:0}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -244,9 +245,11 @@ function liteShard(code) {
 function liteRowKey(code, finish, thick, rack) {
   return [liteCodeKey(code), liteNorm(finish), liteThick(thick), liteNorm(rack)].join('~').replace(/[.\/#$\[\]*`]/g, ',');
 }
+function liteMobile(id) { let d = String(id || '').replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); if (d.length === 11 && d.startsWith('0')) d = d.slice(1); return d; }
 function liteLoginEmail(id) {
   const s = String(id || '').trim().toLowerCase();
   if (s.includes('@')) return s;
+  const m = liteMobile(s); if (m.length === 10) return m + '@' + LITE_ID_DOMAIN;
   return s.replace(/[^a-z0-9]/g, '') + '@' + LITE_ID_DOMAIN;
 }
 /* apply ±qty lines to shard maps {sid:{rowKey:[...]}}; returns an error text or '' */
@@ -269,11 +272,20 @@ function liteImportMaps(rows) {
   return { maps, err };
 }
 
-/* ---------- Firebase backend ---------- */
+/* ---------- Firebase backend (many companies) ----------
+   companies/{cid}                      {name, active}
+   companies/{cid}/shards/s00…s19      stock
+   companies/{cid}/moves/{id}          history
+   companies/{cid}/meta/settings       firm name, skip word
+   users/{uid}                          {name, login, role: admin|staff|viewer, company: cid, active}
+   meta/setup {by}                      the Super Admin (made on the first-time setup screen) */
 function liteFirebaseBackend(cfg) {
   const app = firebase.initializeApp(cfg);
   const auth = app.auth(), db = app.firestore();
   try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (_) {}
+  let cid = '';
+  const C = p => 'companies/' + cid + '/' + p;
+  const retry = async (fn) => { let err; for (let i = 0; i < 6; i++) { try { return await fn(); } catch (e) { err = e; if (!/permission/i.test(String(e.code || e.message))) throw e; await new Promise(r => setTimeout(r, 700 + i * 300)); } } throw err; };
   const B = {
     kind: 'cloud', projectId: cfg.projectId || '',
     onAuth(cb) { auth.onAuthStateChanged(u => cb(u ? { uid: u.uid, email: u.email } : null)); },
@@ -283,30 +295,35 @@ function liteFirebaseBackend(cfg) {
     async setupFirst(name, id, pin) {
       let c;
       try { c = await auth.createUserWithEmailAndPassword(liteLoginEmail(id), String(pin)); }
-      catch (e) { if (!/already-in-use/.test(String(e.code || e.message))) throw e; c = await auth.signInWithEmailAndPassword(liteLoginEmail(id), String(pin)); }  // login made earlier, setup not finished
-      const uid = c.user.uid; let err = null;
-      for (let i = 0; i < 6; i++) {
-        try {
-          const b = db.batch();
-          b.set(db.doc('users/' + uid), { name, login: id, role: 'admin', active: true, at: Date.now() });
-          b.set(db.doc('meta/setup'), { at: Date.now(), by: uid });
-          await b.commit(); err = null; break;
-        } catch (e) { err = e; if (!/permission/i.test(String(e.code || e.message))) break; await new Promise(r => setTimeout(r, 700 + i * 300)); }
-      }
-      if (err) throw err;
+      catch (e) { if (!/already-in-use/.test(String(e.code || e.message))) throw e; c = await auth.signInWithEmailAndPassword(liteLoginEmail(id), String(pin)); }
+      const uid = c.user.uid;
+      await retry(async () => { const b = db.batch(); b.set(db.doc('users/' + uid), { name, login: id, role: 'super', active: true, at: Date.now() }); b.set(db.doc('meta/setup'), { at: Date.now(), by: uid }); await b.commit(); });
       return { uid, email: c.user.email };
     },
-    async profile(uid) { const d = await db.doc('users/' + uid).get(); return d.exists ? { uid, ...d.data() } : null; },
-    async settings() { const d = await db.doc('meta/settings').get(); return d.exists ? d.data() : {}; },
-    saveSettings(s) { return db.doc('meta/settings').set(s, { merge: true }); },
+    async isSuper(uid) { const d = await retry(() => db.doc('meta/setup').get()); return d.exists && d.data().by === uid; },
+    async profile(uid) { const d = await retry(() => db.doc('users/' + uid).get()); return d.exists ? { uid, ...d.data() } : null; },
+    setCompany(id) { cid = id; },
+    async company(id) { const d = await retry(() => db.doc('companies/' + id).get()); return d.exists ? { id, ...d.data() } : null; },
+    async companies() { const qs = await db.collection('companies').get(); const out = []; qs.forEach(d => out.push({ id: d.id, ...d.data() })); return out; },
+    async createCompany(name, adminName, mobile, pin) {
+      const ref = db.collection('companies').doc();
+      await ref.set({ name, active: true, at: Date.now() });
+      await db.doc('companies/' + ref.id + '/meta/settings').set({ firm: name });
+      try { await B.addUser(adminName, mobile, pin, 'admin', ref.id); }
+      catch (e) { try { await ref.delete(); } catch (_) {} throw e; }
+      return ref.id;
+    },
+    setCompanyActive(id, on) { return db.doc('companies/' + id).update({ active: on }); },
+    async settings() { const d = await db.doc(C('meta/settings')).get(); return d.exists ? d.data() : {}; },
+    saveSettings(s) { return db.doc(C('meta/settings')).set(s, { merge: true }); },
     watchStock(cb, onErr) {
-      return db.collection('shards').onSnapshot(qs => { const maps = {}; qs.forEach(d => { maps[d.id] = (d.data() || {}).r || {}; }); cb(maps); }, onErr);
+      return db.collection(C('shards')).onSnapshot(qs => { const maps = {}; qs.forEach(d => { maps[d.id] = (d.data() || {}).r || {}; }); cb(maps); }, onErr);
     },
     async apply(lines, move) {
-      const mref = db.collection('moves').doc();
+      const mref = db.collection(C('moves')).doc();
       await db.runTransaction(async tx => {
         const maps = {}, refs = {};
-        for (const sid of liteShardsOf(lines)) { refs[sid] = db.doc('shards/' + sid); const d = await tx.get(refs[sid]); maps[sid] = { ...((d.exists && d.data().r) || {}) }; }
+        for (const sid of liteShardsOf(lines)) { refs[sid] = db.doc(C('shards/' + sid)); const d = await tx.get(refs[sid]); maps[sid] = { ...((d.exists && d.data().r) || {}) }; }
         const err = liteApplyLines(maps, lines); if (err) throw new Error(err);
         for (const sid in refs) tx.set(refs[sid], { r: maps[sid], at: Date.now() });
         tx.set(mref, { ...move, lines, id: mref.id });
@@ -315,36 +332,35 @@ function liteFirebaseBackend(cfg) {
     },
     async undo(m, by) {
       const lines = m.lines.map(l => ({ ...l, delta: -l.delta }));
-      const mref = db.collection('moves').doc(), oref = db.doc('moves/' + m.id);
+      const mref = db.collection(C('moves')).doc(), oref = db.doc(C('moves/' + m.id));
       await db.runTransaction(async tx => {
         const o = await tx.get(oref); if (!o.exists || o.data().undone) throw new Error('Already undone.');
         const maps = {}, refs = {};
-        for (const sid of liteShardsOf(lines)) { refs[sid] = db.doc('shards/' + sid); const d = await tx.get(refs[sid]); maps[sid] = { ...((d.exists && d.data().r) || {}) }; }
+        for (const sid of liteShardsOf(lines)) { refs[sid] = db.doc(C('shards/' + sid)); const d = await tx.get(refs[sid]); maps[sid] = { ...((d.exists && d.data().r) || {}) }; }
         const err = liteApplyLines(maps, lines); if (err) throw new Error('Cannot undo: ' + err);
         for (const sid in refs) tx.set(refs[sid], { r: maps[sid], at: Date.now() });
         tx.update(oref, { undone: true, undoneBy: by.name, undoneAt: Date.now() });
         tx.set(mref, { type: 'UNDO', day: liteToday(), at: Date.now(), by: by.uid, byName: by.name, note: 'Undo of ' + m.type + (m.note ? ' · ' + m.note : ''), undoOf: m.id, lines, id: mref.id });
       });
     },
-    async moves(day) { const qs = await db.collection('moves').where('day', '==', day).get(); const out = []; qs.forEach(d => out.push({ id: d.id, ...d.data() })); return out; },
+    async moves(day) { const qs = await db.collection(C('moves')).where('day', '==', day).get(); const out = []; qs.forEach(d => out.push({ id: d.id, ...d.data() })); return out; },
     async importStock(rows, replace, by) {
       const { maps, err } = liteImportMaps(rows); if (err) throw new Error(err);
       if (!replace) {
-        const cur = await db.collection('shards').get(); const old = {}; cur.forEach(d => { old[d.id] = (d.data() || {}).r || {}; });
+        const cur = await db.collection(C('shards')).get(); const old = {}; cur.forEach(d => { old[d.id] = (d.data() || {}).r || {}; });
         for (const sid in maps) { const base = { ...(old[sid] || {}) }; const e = liteApplyLines({ [sid]: base }, Object.values(maps[sid]).map(v => ({ code: v[0], finish: v[1], thickness: v[2], rack: v[3], delta: v[4] }))); if (e) throw new Error(e); maps[sid] = base; }
       }
       const b = db.batch();
-      for (const sid in maps) b.set(db.doc('shards/' + sid), { r: maps[sid], at: Date.now() });
-      b.set(db.collection('moves').doc(), { type: 'IMPORT', day: liteToday(), at: Date.now(), by: by.uid, byName: by.name, note: (replace ? 'Fresh stock upload' : 'Stock added from file') + ' · ' + rows.length + ' rows', lines: [], count: rows.length });
+      for (const sid in maps) b.set(db.doc(C('shards/' + sid)), { r: maps[sid], at: Date.now() });
+      b.set(db.collection(C('moves')).doc(), { type: 'IMPORT', day: liteToday(), at: Date.now(), by: by.uid, byName: by.name, note: (replace ? 'Fresh stock upload' : 'Stock added from file') + ' · ' + rows.length + ' rows', lines: [], count: rows.length });
       await b.commit();
     },
-    async users() { const qs = await db.collection('users').get(); const out = []; qs.forEach(d => out.push({ uid: d.id, ...d.data() })); return out; },
-    async addUser(name, id, pin, role) {
-      const name2 = 'lite-add-' + Date.now();
-      const sec = firebase.initializeApp(cfg, name2);
+    async users() { const qs = await db.collection('users').where('company', '==', cid).get(); const out = []; qs.forEach(d => out.push({ uid: d.id, ...d.data() })); return out; },
+    async addUser(name, id, pin, role, company) {
+      const sec = firebase.initializeApp(cfg, 'lite-add-' + Date.now());
       try {
         const c = await sec.auth().createUserWithEmailAndPassword(liteLoginEmail(id), String(pin));
-        await db.doc('users/' + c.user.uid).set({ name, login: id, role, active: true, at: Date.now() });
+        await db.doc('users/' + c.user.uid).set({ name, login: id, role, company: company || cid, active: true, at: Date.now() });
         await sec.auth().signOut();
       } finally { try { await sec.delete(); } catch (_) {} }
     },
@@ -369,14 +385,18 @@ function liteDemoBackend() {
     kind: 'demo', projectId: 'demo',
     onAuth(cb) { authCb = cb; setTimeout(() => cb(who), 0); },
     async signIn(id, pin) {
-      const u = st.users.find(x => String(x.login).toLowerCase() === String(id).trim().toLowerCase());
+      const want = String(id).trim().toLowerCase(), wm = liteMobile(want);
+      const u = st.users.find(x => String(x.login).toLowerCase() === want || (wm.length === 10 && liteMobile(x.login) === wm));
       if (!u || String(u.pin) !== String(pin)) { const e = new Error('Wrong login ID or PIN.'); e.code = 'auth/invalid-credential'; throw e; }
       who = { uid: u.uid, email: liteLoginEmail(u.login) }; authCb && authCb(who);
     },
     async signOut() { who = null; authCb && authCb(null); },
     async isSetup() { return true; },
     async setupFirst() {},
-    async profile(uid) { const u = st.users.find(x => x.uid === uid); return u ? { ...u } : null; },
+    async profile(uid) { const u = st.users.find(x => x.uid === uid); return u ? { ...u, company: 'demo' } : null; },
+    async isSuper() { return false; },
+    setCompany() {},
+    async company() { return { id: 'demo', name: st.settings.firm || 'Demo Godown', active: true }; },
     async settings() { return { ...st.settings }; },
     async saveSettings(s) { st.settings = { ...st.settings, ...s }; persist(); },
     watchStock(cb) { watcher = cb; setTimeout(() => cb(JSON.parse(JSON.stringify(st.shards))), 0); return () => { watcher = null; }; },
@@ -400,7 +420,7 @@ function liteDemoBackend() {
     },
     async users() { return st.users.map(u => ({ ...u, pin: undefined })); },
     async addUser(name, id, pin, role) {
-      if (st.users.some(u => String(u.login).toLowerCase() === String(id).trim().toLowerCase())) throw new Error('This login ID already exists.');
+      if (st.users.some(u => String(u.login).toLowerCase() === String(id).trim().toLowerCase())) { const e = new Error('auth/email-already-in-use'); e.code = 'auth/email-already-in-use'; throw e; }
       st.users.push({ uid: 'u' + (st.n++), name, login: String(id).trim(), pin: String(pin), role, active: true }); persist();
     },
     async setUser(uid, patch) { const u = st.users.find(x => x.uid === uid); if (u) Object.assign(u, patch); persist(); },
@@ -411,7 +431,7 @@ function liteDemoBackend() {
 function liteToday(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 /* ================= Stock Lite — screens ================= */
-const LITE_VERSION = 'Lite 1.1';
+const LITE_VERSION = 'Lite 2.0';
 const S = {
   B: null, user: null, me: null, settings: {}, maps: {}, rows: [], items: new Map(), loaded: false,
   view: 'login', busy: false, toast: '', toastBad: false,
@@ -491,19 +511,58 @@ async function openFor(u) {
       catch (e) { lastErr = e; }
       await new Promise(r => setTimeout(r, 700 + i * 300));
     }
+    let sup = false; try { sup = await S.B.isSuper(u.uid); } catch (_) {}
+    if (sup) { S.me = { ...(me || {}), uid: u.uid, name: (me && me.name) || 'Super Admin', role: 'admin', super: true }; S.cid = ''; S.view = 'companies'; S.loaded = true; render(); loadCompanies(); return; }
     if (lastErr && !me) { toast('Could not open (profile): ' + (lastErr.message || lastErr), true); return; }
-    if (!me || !me.active) { await S.B.signOut(); toast(me ? 'This user is switched off. Ask the admin.' : 'This login is not added in Users. Ask the admin.', true); return; }
-    S.me = me;
-    try { S.settings = await S.B.settings(); } catch (e) { S.settings = {}; toast('Settings not loaded: ' + (e.message || e), true); }
+    if (!me || !me.active) { await S.B.signOut(); toast(me ? 'This user is switched off. Ask the admin.' : 'This mobile number is not added in Users. Ask the admin.', true); return; }
+    if (!me.company) { await S.B.signOut(); toast('This login is not in any company. Ask the admin.', true); return; }
+    let co = null; try { co = await S.B.company(me.company); } catch (_) {}
+    if (!co || co.active === false) { await S.B.signOut(); toast('This company is switched off. Call the software provider.', true); return; }
+    S.me = me; await openCompany(co);
+}
+async function openCompany(co) {
+    if (S.unwatch) { try { S.unwatch(); } catch (_) {} S.unwatch = null; }
+    S.cid = co.id; S.coName = co.name || ''; S.B.setCompany(co.id); S.loaded = false; S.rows = []; S.items = new Map();
+    S.inw.list = []; S.less.list = []; S.paste.res = null; S.today.list = null; S.users = null; S.imp = null;
+    try { S.settings = await S.B.settings(); } catch (e) { S.settings = {}; }
+    if (!S.settings.firm) S.settings.firm = S.coName;
     S.view = 'home'; render();
     S.unwatch = S.B.watchStock(maps => { rebuild(maps); if (!document.activeElement || !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) render(); else renderSoft(); }, e => toast('Stock not loading: ' + (e.message || e), true));
 }
+
+/* ---------- 🏢 companies (Super Admin) ---------- */
+async function loadCompanies() { S.companies = null; render(); try { S.companies = (await S.B.companies()).sort((a, b) => String(a.name).localeCompare(b.name)); } catch (e) { S.companies = []; toast('Could not load companies: ' + (e.message || e), true); } render(); }
+function backToCompanies() { if (S.unwatch) { try { S.unwatch(); } catch (_) {} S.unwatch = null; } S.cid = ''; S.view = 'companies'; S.loaded = true; S.settings = {}; render(); loadCompanies(); }
+function companiesPage() {
+  const L = S.companies;
+  return `<div class="top"><div class="t-left"><div class="t-txt"><b>🏢 Companies</b><span>Super Admin · ${esc(S.me.name)}</span></div></div><button class="ghost sm" onclick="logout()">Logout</button></div>
+   <div class="card"><b>+ Create company</b>
+    <label>Company / godown name</label><input id="coName" class="inp" maxlength="50">
+    <label>Admin name (client)</label><input id="coAdm" class="inp" maxlength="40">
+    <div class="row2"><div><label>Admin mobile</label><input id="coMob" class="inp" inputmode="numeric" maxlength="14"></div><div><label>PIN (6+ digits)</label><input id="coPin" class="inp" inputmode="numeric" maxlength="20"></div></div>
+    <button class="big green" onclick="createCompany()" ${S.busy ? 'disabled' : ''}>Create company</button>
+    <p class="small muted">Client ko dein: link <b>${esc(location.origin + location.pathname)}</b> + admin mobile + PIN. Woh apne staff khud jod lenge.</p></div>
+   ${L == null ? `<p class="muted center">Loading…</p>` : !L.length ? `<div class="card center muted">No company yet.</div>` : L.map(c => `<div class="card urow ${c.active === false ? 'dim' : ''}"><div><b>${esc(c.name)}</b>${c.active === false ? ' <span class="tag un">off</span>' : ''}<div class="small muted">since ${esc(new Date(c.at || 0).toLocaleDateString('en-IN'))}</div></div>
+     <div class="cbtn"><button class="ghost sm" onclick="enterCompany('${esc(c.id)}')">Open</button><button class="ghost sm" onclick="toggleCompany('${esc(c.id)}',${c.active === false})">${c.active === false ? 'Switch on' : 'Switch off'}</button></div></div>`).join('')}`;
+}
+async function createCompany() {
+  const n = $('coName').value.trim(), a = $('coAdm').value.trim(), m = liteMobile($('coMob').value), pin = $('coPin').value.trim();
+  if (!n || !a) return toast('Enter company name and admin name.', true);
+  if (m.length !== 10) return toast('Admin mobile: 10 digits.', true);
+  if (pin.length < 6) return toast('PIN must be at least 6 digits.', true);
+  S.busy = true; render();
+  try { await S.B.createCompany(n, a, m, pin); toast(`✓ ${n} created. Admin login: ${m}`); } catch (e) { toast(/already|in-use/i.test(String(e.code || e.message)) ? 'This mobile number is already used (in some company).' : 'Not created: ' + (e.message || e), true); }
+  S.busy = false; loadCompanies();
+}
+async function enterCompany(id) { const co = (S.companies || []).find(c => c.id === id); if (co) await openCompany(co); }
+async function toggleCompany(id, on) { if (!on && !confirm('Switch off this company? Its users cannot open the app until you switch it on.')) return; try { await S.B.setCompanyActive(id, on); } catch (e) { toast(e.message || String(e), true); } loadCompanies(); }
 function demoStart() { useBackend('demo'); }
 function leaveDemo() { localStorage.removeItem('ald-lite-mode'); location.reload(); }
 
 /* ---------- render ---------- */
 function go(v) {
   if (!canEdit()) v = 'search';
+  if (S.me && S.me.super && !S.cid && v !== 'companies') v = 'companies';
   S.view = v; window.scrollTo(0, 0);
   if (v === 'today') { S.today.day = S.today.day || liteToday(); loadToday(); }
   if (v === 'users') loadUsers();
@@ -512,8 +571,8 @@ function go(v) {
   render();
 }
 function header(title, back) {
-  return `<div class="top"><div class="t-left">${back ? `<button class="back" onclick="go('home')" aria-label="Back">←</button>` : ''}<div class="t-txt"><b>${esc(title)}</b><span>${esc(S.settings.firm || 'Stock Lite')} · ${esc(S.me ? S.me.name : '')}${S.B && S.B.kind === 'demo' ? ' · DEMO' : ''}</span></div></div>
-    ${back ? '' : `<button class="ghost sm" onclick="logout()">Logout</button>`}</div>`;
+  return `<div class="top"><div class="t-left">${back ? `<button class="back" onclick="go('home')" aria-label="Back">←</button>` : ''}<div class="t-txt"><b>${esc(title)}</b><span>${esc(S.settings.firm || S.coName || 'Stock Lite')} · ${esc(S.me ? S.me.name : '')}${S.me && S.me.super ? ' (Super)' : ''}${S.B && S.B.kind === 'demo' ? ' · DEMO' : ''}</span></div></div>
+    ${back ? '' : (S.me && S.me.super ? `<button class="ghost sm" onclick="backToCompanies()">🏢 Companies</button>` : `<button class="ghost sm" onclick="logout()">Logout</button>`)}</div>`;
 }
 function render() {
   const app = $('app'); if (!app) return;
@@ -521,6 +580,7 @@ function render() {
   try { if (fe && document.activeElement.selectionStart != null) pos = document.activeElement.selectionStart; } catch (_) {}
   let h = '';
   if (!S.user || !S.me) h = loginPage();
+  else if (S.view === 'companies' && S.me.super) h = companiesPage();
   else if (!S.loaded) h = header('Loading…') + `<div class="card center muted">Loading stock…</div>`;
   else h = ({ home: homePage, search: searchPage, inward: inwardPage, less: lessPage, shift: shiftPage, today: todayPage, users: usersPage, upload: uploadPage, settings: settingsPage, tbd: tbdPage }[S.view] || homePage)();
   app.innerHTML = h;
@@ -539,32 +599,32 @@ function loginPage() {
       <button class="big" onclick="demoStart()">▶ Try demo (on this device)</button><p class="small muted">Demo login: <b>admin</b> · PIN <b>123456</b></p></div></div>`;
   }
   if (cloud && S.needSetup) {
-    return `<div class="login"><div class="brand">📦 Stock Lite</div><div class="card"><b>First time setup — create the admin</b>
+    return `<div class="login"><div class="brand">📦 Stock Lite</div><div class="card"><b>First time setup — create the Super Admin</b><p class="small muted">Only once. The Super Admin makes the companies.</p>
       <label>Your name</label><input id="suName" class="inp" maxlength="40">
-      <label>Login ID (mobile number or a name)</label><input id="suId" class="inp" maxlength="40" autocapitalize="off">
+      <label>Your mobile number</label><input id="suId" class="inp" inputmode="numeric" maxlength="14">
       <label>PIN (6 digits or more)</label><input id="suPin" class="inp" type="password" inputmode="numeric" maxlength="20">
       <button class="big" onclick="doSetup()" ${S.busy ? 'disabled' : ''}>Create admin</button></div></div>`;
   }
   return `<div class="login"><div class="brand">📦 Stock Lite</div><p class="muted">${esc(S.settings.firm || '')}</p><div class="card">
-    <label>Login ID</label><input id="liId" class="inp" maxlength="60" autocapitalize="off" autocomplete="username" placeholder="mobile number or name">
+    <label>Mobile number</label><input id="liId" class="inp" maxlength="40" inputmode="${S.B.kind === 'demo' ? 'text' : 'numeric'}" autocapitalize="off" autocomplete="username" placeholder="${S.B.kind === 'demo' ? 'admin' : '10 digit mobile'}">
     <label>PIN</label><input id="liPin" class="inp" type="password" inputmode="numeric" maxlength="20" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
     <button class="big" onclick="doLogin()" ${S.busy ? 'disabled' : ''}>Login</button>
     ${S.B.kind === 'demo' ? `<p class="small muted">Demo: <b>admin</b> · PIN <b>123456</b> · data stays on this device only. <a href="#" onclick="leaveDemo();return false">Leave demo</a></p>` : ''}</div></div>`;
 }
 async function doLogin() {
   const id = $('liId').value.trim(), pin = $('liPin').value.trim();
-  if (!id || !pin) return toast('Enter login ID and PIN.', true);
+  if (!id || !pin) return toast('Enter mobile number and PIN.', true);
   S.busy = true; render();
-  try { await S.B.signIn(id, pin); } catch (e) { toast(/invalid|wrong|password|not-found|credential/i.test(String(e.code || e.message)) ? 'Wrong login ID or PIN.' : 'Login failed: ' + (e.message || e), true); }
+  try { await S.B.signIn(id, pin); } catch (e) { toast(/invalid|wrong|password|not-found|credential/i.test(String(e.code || e.message)) ? 'Wrong mobile number or PIN.' : 'Login failed: ' + (e.message || e), true); }
   S.busy = false; render();
 }
 async function doSetup() {
   const n = $('suName').value.trim(), id = $('suId').value.trim(), pin = $('suPin').value.trim();
-  if (!n || !id) return toast('Enter name and login ID.', true);
+  if (!n || liteMobile(id).length !== 10) return toast('Enter your name and 10 digit mobile.', true);
   if (pin.length < 6) return toast('PIN must be at least 6 digits.', true);
   S.busy = true; S.settingUp = true; render();
   try { const u = await S.B.setupFirst(n, id, pin); S.needSetup = false; S.settingUp = false; S.busy = false; S.user = u; await openFor(u); }
-  catch (e) { S.settingUp = false; S.busy = false; toast(/wrong-password|invalid-credential/i.test(String(e.code || e.message)) ? 'This login ID was already made with another PIN. Use the same PIN, or another login ID.' : 'Setup failed: ' + (e.message || e), true); render(); }
+  catch (e) { S.settingUp = false; S.busy = false; toast(/wrong-password|invalid-credential/i.test(String(e.code || e.message)) ? 'This mobile was already made with another PIN. Use the same PIN.' : 'Setup failed: ' + (e.message || e), true); render(); }
 }
 async function logout() { if (S.less.list.length || S.inw.list.length) { if (!confirm('Items in your list are not saved. Logout anyway?')) return; } await S.B.signOut(); }
 
@@ -926,21 +986,22 @@ function usersPage() {
   const U = S.users;
   return header('👤 Users', true) + `<div class="card"><b>Add user</b>
     <label>Name</label><input id="uName" class="inp" maxlength="40">
-    <label>Login ID (mobile number or short name)</label><input id="uId" class="inp" maxlength="40" autocapitalize="off">
+    <label>Mobile number (login)</label><input id="uId" class="inp" inputmode="numeric" maxlength="14">
     <div class="row2"><div><label>PIN (6+ digits)</label><input id="uPin" class="inp" inputmode="numeric" maxlength="20"></div><div><label>Role</label><select id="uRole" class="inp"><option value="staff">Staff (stock in / out)</option><option value="viewer">View only (sirf stock dekhna)</option><option value="admin">Admin</option></select></div></div>
     <button class="big green" onclick="addUser()" ${S.busy ? 'disabled' : ''}>+ Add user</button>
     <p class="small muted">View only: sirf stock search. Staff: search, inward, less, rack shift, undo own entries of today. Admin: also users, stock upload, settings, any undo, 35 days back.</p></div>
     ${U == null ? `<p class="muted center">Loading…</p>` : U.map(u => `<div class="card urow ${u.active ? '' : 'dim'}"><div><b>${esc(u.name)}</b><span class="muted"> · ${esc(u.login || '')}</span><div class="small"><span class="tag ${u.role === 'admin' ? 'sh' : u.role === 'viewer' ? 'un' : 'in'}">${esc(u.role === 'viewer' ? 'view only' : u.role)}</span> ${u.active ? '' : '<span class="tag un">off</span>'}</div></div>
       ${u.uid !== S.me.uid ? `<button class="ghost sm" onclick="toggleUser('${esc(u.uid)}',${!u.active})">${u.active ? 'Switch off' : 'Switch on'}</button>` : `<span class="small muted">you</span>`}</div>`).join('')}
-    <p class="small muted">Forgot PIN? Switch the old login off and add the person again with a new login ID.</p>`;
+    <p class="small muted">Forgot PIN? Switch the old login off and ask the software provider (Super Admin) — he deletes that mobile's old login in Firebase, then you add the person again.</p>`;
 }
 async function addUser() {
   const n = $('uName').value.trim(), id = $('uId').value.trim(), pin = $('uPin').value.trim(), role = $('uRole').value;
-  if (!n || !id) return toast('Enter name and login ID.', true);
-  if (!/^[A-Za-z0-9@._-]{3,40}$/.test(id)) return toast('Login ID: letters/digits only, 3 or more.', true);
+  if (!n) return toast('Enter the name.', true);
+  if (liteMobile(id).length !== 10) return toast('Mobile number: 10 digits.', true);
   if (pin.length < 6) return toast('PIN must be at least 6 digits.', true);
   S.busy = true; render();
-  try { await S.B.addUser(n, id, pin, role); toast(`✓ ${n} added. Login: ${id}`); } catch (e) { toast(/already|in-use/i.test(String(e.code || e.message)) ? 'This login ID already exists.' : 'Not added: ' + (e.message || e), true); }
+  const mob = liteMobile(id);
+  try { await S.B.addUser(n, mob, pin, role); toast(`✓ ${n} added. Login: ${mob}`); } catch (e) { toast(/already|in-use/i.test(String(e.code || e.message)) ? 'This mobile number is already used (here or in another company).' : 'Not added: ' + (e.message || e), true); }
   S.busy = false; loadUsers();
 }
 async function toggleUser(uid, on) { try { await S.B.setUser(uid, { active: on }); } catch (e) { toast(e.message || String(e), true); } loadUsers(); }
