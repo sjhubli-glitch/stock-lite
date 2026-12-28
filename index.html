@@ -164,6 +164,8 @@ details summary{cursor:pointer;padding:4px 0}
 .tbl{display:grid;grid-template-columns:1fr 72px auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.tbl:first-child{border-top:0}
 .tbok{margin:0;height:42px;padding:0 12px;width:auto;min-width:84px;font-size:14px;white-space:nowrap}
 .wfile{width:100%;height:50px;margin-top:12px}
+.tabs.three{grid-template-columns:1fr 1fr 1fr}.tabs.three button{font-size:13.5px}
+.rh{padding:10px 0 4px;margin:0}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -324,8 +326,10 @@ function liteApplyLines(maps, lines) {
     const m = maps[sid] || (maps[sid] = {});
     const cur = m[key] ? Number(m[key][4]) || 0 : 0;
     const next = cur + Number(l.delta);
-    if (next < -0.0001) return `Only ${cur} left of ${l.code} ${l.finish} ${l.thickness} in rack ${l.rack}. Refresh and try again.`;
-    if (next <= 0.0001) delete m[key];
+    // TBD may go below zero only during counting (allowNeg): minus TBD = found MORE than the book (Tally) qty
+    const negOk = l.allowNeg && liteNorm(l.rack) === 'TBD';
+    if (next < -0.0001 && !negOk) return `Only ${cur} left of ${l.code} ${l.finish} ${l.thickness} in rack ${l.rack}. Refresh and try again.`;
+    if (Math.abs(next) <= 0.0001 || (next < 0 && !negOk)) delete m[key];
     else m[key] = [String(l.code).trim().toUpperCase(), liteNorm(l.finish), liteThick(l.thickness), liteNorm(l.rack), Math.round(next * 1000) / 1000];
   }
   return '';
@@ -496,7 +500,7 @@ function liteDemoBackend() {
 function liteToday(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 /* ================= Stock Lite — screens ================= */
-const LITE_VERSION = 'Lite 2.1';
+const LITE_VERSION = 'Lite 2.2';
 const S = {
   B: null, user: null, me: null, settings: {}, maps: {}, rows: [], items: new Map(), loaded: false,
   view: 'login', busy: false, toast: '', toastBad: false,
@@ -553,8 +557,8 @@ function rebuild(maps) {
   for (const sid in maps) for (const k in maps[sid]) {
     const v = maps[sid][k]; const r = { id: k, code: v[0], finish: v[1], thickness: v[2], rack: v[3], qty: Number(v[4]) || 0 };
     rows.push(r); const ik = itemKey(r.code, r.finish, r.thickness);
-    let it = items.get(ik); if (!it) { it = { key: ik, code: r.code, finish: r.finish, thickness: r.thickness, racks: [], total: 0 }; items.set(ik, it); }
-    it.racks.push(r); it.total += r.qty;
+    let it = items.get(ik); if (!it) { it = { key: ik, code: r.code, finish: r.finish, thickness: r.thickness, racks: [], total: 0, book: 0 }; items.set(ik, it); }
+    it.racks.push(r); it.total += Math.max(0, r.qty); it.book += r.qty;
   }
   for (const it of items.values()) it.racks.sort((a, b) => b.qty - a.qty || a.rack.localeCompare(b.rack, undefined, { numeric: true }));
   S.rows = rows; S.items = items; S.loaded = true;
@@ -732,7 +736,7 @@ function homePage() {
     <button class="tile" onclick="go('shift')"><span class="ti">${ic('shift')}</span><b>Rack shift</b><span>Rack badlo</span></button>
   </div>
   <div class="menu">
-    ${tbd ? row('tbd', 'pin', 'Rack lagana', `${tbd} item${tbd > 1 ? "s" : ""} without rack (TBD)`, 'warnrow') : ''}
+    ${tbd ? row('tbd', 'pin', 'Rack lagana · Ginti', `${tbd} TBD line${tbd > 1 ? 's' : ''} — count & set racks`, 'warnrow') : ''}
     ${row('today', 'cal', 'Day report & entries', 'Print for checking, undo')}
     ${isAdmin() ? row('users', 'users', 'Users', 'Staff and view-only logins') + row('upload', 'upload', 'Upload stock', 'Excel or Tally file') + row('settings', 'gear', 'Settings', 'Firm name, backup') : ''}
   </div>
@@ -744,7 +748,7 @@ function searchPage() {
   softHtml = () => {
     const q = S.search.q; if (!q.trim()) return `<p class="muted center">Type a code, e.g. <b>618</b> or <b>618 UL</b></p>`;
     const list = findItems(q); if (!list.length) return `<div class="card center">No stock for <b>${esc(q)}</b></div>`;
-    return `<div class="card sres">${list.map(it => it.racks.map(r => `<div class="sl"><span class="sl-i"><b>${esc(it.code)} ${esc(it.finish)}</b><small>${esc(it.thickness)}</small></span><span class="sl-q"><b>${fmt(r.qty)}</b> sheets</span><span class="sl-r ${r.rack === LITE_TBD ? 'tbd' : ''}">${r.rack === LITE_TBD ? 'TBD' : 'Rack ' + esc(r.rack)}</span></div>`).join('')
+    return `<div class="card sres">${list.map(it => it.racks.map(r => `<div class="sl"><span class="sl-i"><b>${esc(it.code)} ${esc(it.finish)}</b><small>${esc(it.thickness)}</small></span><span class="sl-q"><b>${fmt(Math.abs(r.qty))}</b> ${r.qty < 0 ? 'zyada mila' : Math.abs(r.qty) === 1 ? 'sheet' : 'sheets'}</span><span class="sl-r ${r.rack === LITE_TBD ? 'tbd' : ''}">${r.rack === LITE_TBD ? (r.qty < 0 ? 'Extra' : 'TBD') : 'Rack ' + esc(r.rack)}</span></div>`).join('')
       + (it.racks.length > 1 ? `<div class="sl tot"><span class="sl-i">${esc(it.code)} ${esc(it.finish)} total</span><span class="sl-q"><b>${fmt(it.total)}</b> sheets</span><span class="sl-r none">${it.racks.length} racks</span></div>` : '')).join('')}</div>`;
   };
   return header(canEdit() ? 'Stock' : (S.settings.firm || S.coName || 'Stock Lite'), canEdit()) + (canEdit() ? '' : `<p class="small muted">Code likho — jaise 618 ya 618 UL</p>`) + `<input id="sQ" class="inp big-inp" placeholder="Code…" value="${esc(S.search.q)}" autocomplete="off" oninput="S.search.q=this.value;renderSoft()"><div id="soft">${softHtml()}</div>`;
@@ -803,50 +807,91 @@ async function inwSave() {
 }
 
 /* ---------- 📍 rack lagana (TBD → rack) ---------- */
-/* Rack lagana — walk the godown rack by rack: choose the rack once, then type each code found there.
-   For a big first-time job there is also the Excel way: download the TBD list, fill Rack, upload it. */
+/* Rack lagana = Ginti (physical count). Tally stock comes in as TBD (book qty).
+   Every count entry moves sheets TBD → rack. The same item found again in the same rack simply adds up.
+   When counting is over, what is left in TBD:  plus  = Short (book says, not found)
+                                                minus = Extra (found more than the book)
+   The admin then adjusts the difference (Ginti result). */
 const TB = { rack: '', code: '', qty: {}, recent: [], q: '', imp: null };
 function tbdRows() { return S.rows.filter(r => r.rack === LITE_TBD); }
+const rl = r => /^\d+$/.test(String(r)) ? 'Rack ' + r : String(r);
+function counted(code, finish, thick) { const it = S.items.get(itemKey(code, finish, thick)); return !!(it && it.racks.some(x => x.rack !== LITE_TBD)); }
 function tbdProgHtml() {
-  const all = tbdRows(), totalItems = S.items.size;
-  const done = totalItems - new Set(all.map(r => itemKey(r.code, r.finish, r.thickness))).size;
+  const pend = tbdRows().filter(r => r.qty > 0), totalItems = S.items.size;
+  const done = [...S.items.values()].filter(it => it.racks.some(x => x.rack !== LITE_TBD)).length;
   const pct = totalItems ? Math.round(done * 100 / totalItems) : 100;
-  return `<div class="lh"><b>${done} of ${totalItems} items have a rack</b><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>
-     <p class="small muted">${all.length} lines still in TBD. Jab tak rack nahi lagta, maal TBD se bhi less ho sakta hai — kaam dheere-dheere kar sakte hain.</p>`;
+  return `<div class="lh"><b>${done} of ${totalItems} items counted</b><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%"></i></div>
+     <p class="small muted">${pend.length} lines still in TBD. Jab tak ginti chal rahi hai, maal TBD se bhi less ho sakta hai.</p>`;
 }
 function tbdPage() {
   const all = tbdRows();
   softHtml = () => {
-    if (!TB.rack) return `<p class="small muted center">Pehle upar rack likhein (jaise R12), phir us rack ke items ke code.</p>`;
-    if (!TB.code.trim()) return `<p class="small muted center">Rack <b>${esc(TB.rack)}</b> mein jo item hai uska code likhein.</p>`;
-    const t = liteNorm(TB.code).split(' ').filter(Boolean); const code = liteCodeKey(t[0] || ''), rest = t.slice(1);
-    let list = all.filter(r => liteCodeKey(r.code).startsWith(code) && rest.every(w => r.finish.startsWith(w) || r.thickness.startsWith(w)));
-    const ex = list.filter(r => liteCodeKey(r.code) === code); if (ex.length) list = ex;
-    if (!list.length) { const has = S.rows.filter(r => liteCodeKey(r.code) === code && r.rack !== LITE_TBD); return `<div class="card center small">${has.length ? `${esc(TB.code)} already has a rack: ${has.map(r => `${esc(r.finish)} → ${esc(r.rack)}`).join(', ')}` : `No TBD stock for <b>${esc(TB.code)}</b>.`}</div>`; }
-    return `<div class="card sres">${list.slice(0, 12).map(r => { const id = r.id.replace(/[^A-Za-z0-9]/g, '_'); return `<div class="tbl"><span class="sl-i"><b>${esc(r.code)} ${esc(r.finish)}</b><small>${esc(r.thickness)} · ${fmt(r.qty)} in TBD</small></span>
-      <input id="tq_${id}" class="inp sm-inp" inputmode="decimal" value="${esc(TB.qty[r.id] != null ? TB.qty[r.id] : fmt(r.qty))}" oninput="TB.qty[${jsq(r.id)}]=this.value" onkeydown="if(event.key==='Enter')tbdSet(${jsq(r.id)})" aria-label="Qty">
-      <button class="big tbok" onclick="tbdSet(${jsq(r.id)})" ${S.busy ? 'disabled' : ''}>→ ${esc(TB.rack)}</button></div>`; }).join('')}</div>`;
+    if (!TB.rack) return `<p class="small muted center">Pehle upar rack likhein (jaise R1), phir us rack mein jo sheet mile uska code.</p>`;
+    if (!TB.code.trim()) return `<p class="small muted center">Rack <b>${esc(TB.rack)}</b> — code likhein. Wahi item dobara mile to dobara likh dein, qty jud jayegi.</p>`;
+    const list = findItems(TB.code);
+    if (!list.length) return `<div class="card center small">Code <b>${esc(TB.code)}</b> stock list mein nahi hai. Naya item mila ho to <b>Inward</b> se jodein (note: "ginti mein mila").</div>`;
+    return `<div class="card sres">${list.slice(0, 12).map(it => {
+      const t = it.racks.find(r => r.rack === LITE_TBD); const tq = t ? t.qty : 0;
+      const here = it.racks.find(r => r.rack === TB.rack); const id = it.key.replace(/[^A-Za-z0-9]/g, '_');
+      const others = it.racks.filter(r => r.rack !== LITE_TBD && r.rack !== TB.rack).map(r => `${esc(r.rack)} ${fmt(r.qty)}`).join(', ');
+      return `<div class="tbl"><span class="sl-i"><b>${esc(it.code)} ${esc(it.finish)}</b><small>${esc(it.thickness)} · ${tq > 0 ? `${fmt(tq)} TBD baaki` : tq < 0 ? `<span class="warn">${fmt(-tq)} extra mila</span>` : 'TBD 0'}${here ? ` · <b>${esc(rl(TB.rack))} mein ${fmt(here.qty)}</b>` : ''}${others ? ` · ${others}` : ''}</small></span>
+      <input id="tq_${id}" class="inp sm-inp" inputmode="decimal" value="${esc(TB.qty[it.key] != null ? TB.qty[it.key] : '')}" placeholder="qty" oninput="TB.qty[${jsq(it.key)}]=this.value" onkeydown="if(event.key==='Enter')tbdSet(${jsq(it.key)})" aria-label="Qty">
+      <button class="big tbok" onclick="tbdSet(${jsq(it.key)})" ${S.busy ? 'disabled' : ''}>+ ${esc(rl(TB.rack))}</button></div>`; }).join('')}</div>`;
   };
-  return header('Rack lagana', true) + `<div class="card prog" id="tbProg">${tbdProgHtml()}</div>
-   <div class="tabs"><button class="${TB.mode !== 'excel' ? 'on' : ''}" onclick="TB.mode='walk';render()">${ic('pin')} Rack-wise</button><button class="${TB.mode === 'excel' ? 'on' : ''}" onclick="TB.mode='excel';render()">${ic('file')} Excel se</button></div>
-   ${TB.mode === 'excel' ? tbdExcelHtml(all) : `<div class="card"><label>1 · Rack (jahan khade ho)</label><input id="tbRack" class="inp big-inp" value="${esc(TB.rack)}" placeholder="e.g. R12" autocomplete="off" oninput="TB.rack=liteNorm(this.value);renderSoft()">
+  const mode = TB.mode || 'walk';
+  return header('Rack lagana · Ginti', true) + `<div class="card prog" id="tbProg">${tbdProgHtml()}</div>
+   <div class="tabs three"><button class="${mode === 'walk' ? 'on' : ''}" onclick="TB.mode='walk';render()">${ic('pin')} Rack-wise</button><button class="${mode === 'excel' ? 'on' : ''}" onclick="TB.mode='excel';render()">${ic('file')} Excel</button><button class="${mode === 'result' ? 'on' : ''}" onclick="TB.mode='result';render()">${ic('cal')} Result</button></div>
+   ${mode === 'excel' ? tbdExcelHtml(all.filter(r => r.qty > 0)) : mode === 'result' ? tbdResultHtml() : `<div class="card"><label>1 · Rack (jahan khade ho)</label><input id="tbRack" class="inp big-inp" value="${esc(TB.rack)}" placeholder="e.g. R1" autocomplete="off" oninput="TB.rack=liteNorm(this.value);renderSoft()">
      ${TB.recent.length ? `<div class="chips">${TB.recent.map(r => `<button class="chip sm ${TB.rack === r ? 'on' : ''}" onclick="TB.rack=${jsq(r)};render()">${esc(r)}</button>`).join('')}</div>` : ''}
-     <label>2 · Code (is rack mein jo item hai)</label><input id="tbCode" class="inp big-inp" value="${esc(TB.code)}" placeholder="e.g. 618" autocomplete="off" oninput="TB.code=this.value;renderSoft()"></div>
+     <label>2 · Code (jo sheet mili)</label><input id="tbCode" class="inp big-inp" value="${esc(TB.code)}" placeholder="e.g. 613 SF" autocomplete="off" oninput="TB.code=this.value;renderSoft()"></div>
      <div id="soft">${softHtml()}</div>`}`;
 }
-async function tbdSet(id) {
-  const r = S.rows.find(x => x.id === id); if (!r) return;
-  const rack = liteNorm(TB.rack), q = num(TB.qty[id] != null ? TB.qty[id] : r.qty);
+async function tbdSet(key) {
+  const it = S.items.get(key); if (!it) return;
+  const rack = liteNorm(TB.rack), q = num(TB.qty[key]);
   if (!rack || rack === LITE_TBD) return toast('Pehle rack likhein.', true);
-  if (!(q > 0) || q > r.qty + 1e-9) return toast(`Qty 1 to ${fmt(r.qty)}.`, true);
+  if (!(q > 0)) return toast('Qty likhein (kitni sheet mili).', true);
+  const t = it.racks.find(r => r.rack === LITE_TBD); const tq = t ? Math.max(0, t.qty) : 0;
+  if (q > tq + 1e-9 && !confirm(tq > 0 ? `TBD mein sirf ${fmt(tq)} baaki hai. ${fmt(q - tq)} sheet Tally se ZYADA mili.\nExtra ki tarah jodein?` : `${it.code} ${it.finish}: TBD mein kuch baaki nahi. ${fmt(q)} sheet Tally se ZYADA mili.\nExtra ki tarah jodein?`)) return;
   S.busy = true; renderSoft();
-  const base = { code: r.code, finish: r.finish, thickness: r.thickness };
+  const base = { code: it.code, finish: it.finish, thickness: it.thickness };
+  const extra = Math.max(0, q - tq);
   try {
-    await S.B.apply([{ ...base, rack: LITE_TBD, delta: -q }, { ...base, rack, delta: q }], { type: 'SHIFT', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: `${LITE_TBD} → ${rack}` });
-    delete TB.qty[id]; TB.code = ''; TB.recent = [rack, ...TB.recent.filter(x => x !== rack)].slice(0, 6);
-    toast(`✓ ${r.code} ${r.finish}: ${fmt(q)} → ${rack}`);
+    await S.B.apply([{ ...base, rack: LITE_TBD, delta: -q, allowNeg: true }, { ...base, rack, delta: q }], { type: 'COUNT', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: `Ginti · ${rack}${extra ? ` · ${fmt(extra)} extra` : ''}` });
+    delete TB.qty[key]; TB.code = ''; TB.recent = [rack, ...TB.recent.filter(x => x !== rack)].slice(0, 6);
+    toast(`✓ ${it.code} ${it.finish}: +${fmt(q)} in ${rl(rack)}${extra ? ` (${fmt(extra)} extra)` : ''}`);
   } catch (e) { toast('Not saved: ' + (e.message || e), true); }
   S.busy = false; render(); const el = $('tbCode'); el && el.focus();
+}
+/* Ginti result: TBD plus = short, TBD minus = extra */
+function tbdResultHtml() {
+  const rows = tbdRows().sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  const notYet = rows.filter(r => r.qty > 0 && !counted(r.code, r.finish, r.thickness));
+  const short = rows.filter(r => r.qty > 0 && counted(r.code, r.finish, r.thickness)), extra = rows.filter(r => r.qty < 0);
+  const adjIds = [...short, ...extra].map(r => r.id);
+  const line = (r, kind) => `<div class="sl"><span class="sl-i"><b>${esc(r.code)} ${esc(r.finish)}</b><small>${esc(r.thickness)} · book ${fmt(itemTotalBook(r))} · mila ${fmt(itemTotalBook(r) - r.qty)}</small></span><span class="sl-q"><b class="${kind === 's' ? 'minus' : 'plus'}">${kind === 's' ? '−' : '+'}${fmt(Math.abs(r.qty))}</b></span>${isAdmin() ? `<button class="ghost sm" onclick="tbdAdjust([${jsq(r.id)}])">Adjust</button>` : '<span></span>'}</div>`;
+  return `<div class="card"><p class="small muted">Poori ginti ke baad: <b>Short</b> = Tally mein hai par godown mein nahi mila. <b>Extra</b> = Tally se zyada mila.
+     Short wale abhi dhoondh rahe ho to rehne do — mil jaaye to Rack-wise se jod dena. Pakka ho jaaye to <b>Adjust</b> (stock theek ho jayega) aur Tally mein bhi yahi farak daal dein.</p>
+     <div class="stats"><div><b class="minus">${short.length}</b><span>Short · −${fmt(short.reduce((s, r) => s + r.qty, 0))}</span></div><div><b class="plus">${extra.length}</b><span>Extra · +${fmt(-extra.reduce((s, r) => s + r.qty, 0))}</span></div><div><b>${notYet.length}</b><span>Not counted</span></div></div>
+     <button class="ghost" onclick="tbdDiffDownload()" ${rows.length ? '' : 'disabled'}>${ic('down')} Difference list (Excel, Tally ke liye)</button></div>
+   ${short.length ? `<div class="card sres"><h3 class="rh">Short — nahi mila</h3>${short.slice(0, 300).map(r => line(r, 's')).join('')}</div>` : ''}
+   ${extra.length ? `<div class="card sres"><h3 class="rh">Extra — zyada mila</h3>${extra.slice(0, 300).map(r => line(r, 'e')).join('')}</div>` : ''}
+   ${notYet.length ? `<details class="card"><summary><b>Abhi gina nahi (${notYet.length})</b> <span class="small muted">— in par Adjust nahi hota</span></summary>${notYet.slice(0, 300).map(r => `<div class="small li2"><span><b>${esc(r.code)} ${esc(r.finish)}</b> ${esc(r.thickness)}</span><em>${fmt(r.qty)} TBD</em></div>`).join('')}</details>` : ''}
+   ${!rows.length ? `<div class="card center">✓ Ginti poori. Tally aur godown barabar.</div>` : isAdmin() && adjIds.length ? `<button class="big" onclick='tbdAdjust(${JSON.stringify(adjIds).replace(/'/g, "&#39;")})'>Adjust short + extra (${adjIds.length})</button>` : ''}`;
+}
+function itemTotalBook(r) { const it = S.items.get(itemKey(r.code, r.finish, r.thickness)); return it ? it.book : r.qty; }   // book = racks + TBD
+function tbdDiffDownload() {
+  const rows = tbdRows().sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  download(`ginti-difference-${liteToday()}.csv`, ['Code,Finish,Thickness,Book qty (Tally),Counted qty,Difference,Result', ...rows.map(r => { const book = itemTotalBook(r); return [r.code, r.finish, r.thickness, book, book - r.qty, -r.qty, r.qty < 0 ? 'Extra' : counted(r.code, r.finish, r.thickness) ? 'Short' : 'Not counted yet'].map(csvCell).join(','); })].join('\n'));
+}
+async function tbdAdjust(ids) {
+  const rows = tbdRows().filter(r => !ids || ids.includes(r.id)); if (!rows.length) return;
+  const sh = rows.filter(r => r.qty > 0).reduce((s, r) => s + r.qty, 0), ex = -rows.filter(r => r.qty < 0).reduce((s, r) => s + r.qty, 0);
+  if (!confirm(`Adjust ${rows.length} item${rows.length > 1 ? 's' : ''}?\nShort −${fmt(sh)} stock se hatega, Extra +${fmt(ex)} stock mein pakka hoga.\nTally mein bhi yahi farak daalna na bhoolein.`)) return;
+  S.busy = true; render();
+  try { await S.B.apply(rows.map(r => ({ code: r.code, finish: r.finish, thickness: r.thickness, rack: LITE_TBD, delta: -r.qty, allowNeg: true })), { type: 'ADJUST', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: `Ginti difference · short −${fmt(sh)} · extra +${fmt(ex)}` }); toast('✓ Adjusted'); }
+  catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render();
 }
 /* Excel way */
 function tbdExcelHtml(all) {
@@ -860,13 +905,13 @@ function tbdExcelHtml(all) {
       <button class="big" onclick="tbdApply()" ${S.busy || !I.lines.length ? 'disabled' : ''}>✓ Rack lagao (${I.lines.length} lines)</button>` : ''}</div>`;
 }
 function tbdDownload() {
-  const rows = tbdRows().sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }) || a.finish.localeCompare(b.finish));
+  const rows = tbdRows().filter(r => r.qty > 0).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }) || a.finish.localeCompare(b.finish));
   download(`tbd-racks-${liteToday()}.csv`, ['Code,Finish,Thickness,Qty,Rack', ...rows.map(r => [r.code, r.finish, r.thickness, r.qty, ''].map(csvCell).join(','))].join('\n'));
 }
 async function tbdFile(inp) {
   const f = inp.files && inp.files[0]; if (!f) return; TB.imp = {};
   try {
-    const t = await liteReadFile(f); const lines = [], bad = t.bad.slice(); const left = new Map(tbdRows().map(r => [itemKey(r.code, r.finish, r.thickness), r.qty]));
+    const t = await liteReadFile(f); const lines = [], bad = t.bad.slice(); const left = new Map(tbdRows().filter(r => r.qty > 0).map(r => [itemKey(r.code, r.finish, r.thickness), r.qty]));
     t.items.forEach((x, i) => {
       if (!x.rack || x.rack === LITE_TBD) return;                       // rack not filled yet → stays TBD
       const k = itemKey(x.code, x.finish, x.thickness); const have = left.get(k) || 0;
@@ -1144,7 +1189,7 @@ async function shSave() {
 /* ---------- today / undo / print ---------- */
 async function loadToday() { S.today.list = null; render(); try { S.today.list = (await S.B.moves(S.today.day)).sort((a, b) => b.at - a.at); } catch (e) { S.today.list = []; toast('Could not load: ' + (e.message || e), true); } render(); }
 function canUndo(m) { if (m.undone || m.type === 'UNDO' || m.type === 'IMPORT') return false; if (isAdmin()) return true; return m.by === S.me.uid && m.day === liteToday() && liteToday(new Date(m.at)) === liteToday(); }
-const TYPE = { IN: ['Inward', 'in'], LESS: ['Less', 'out'], SHIFT: ['Shift', 'sh'], UNDO: ['Undo', 'un'], IMPORT: ['Upload', 'un'] };
+const TYPE = { IN: ['Inward', 'in'], LESS: ['Less', 'out'], SHIFT: ['Shift', 'sh'], COUNT: ['Ginti', 'sh'], ADJUST: ['Adjust', 'out'], UNDO: ['Undo', 'un'], IMPORT: ['Upload', 'un'] };
 function todayPage() {
   const T = S.today; const L = T.list;
   const body = L == null ? `<p class="muted center">Loading…</p>` : !L.length ? `<div class="card center muted">No entries on ${esc(dayLabel(T.day))}.</div>` :
@@ -1176,8 +1221,9 @@ function dayReportHtml(T, L) {
   const lessHtml = [...byParty.entries()].map(([p, rows]) => `<tr class="grp"><td colspan="5">${esc(p)} <span class="t">· ${fmt(rows.reduce((s, x) => s - x.l.delta, 0))} sheets</span></td></tr>` + rows.map(({ l, m }) => `<tr><td>${it(l)}</td><td>${esc(l.rack)}</td><td class="n">${fmt(-l.delta)}</td><td class="t">${tm(m.at)} · ${esc(m.byName || '')}</td>${box}</tr>`).join('')).join('');
   const inw = ok.filter(m => m.type === 'IN');
   const inHtml = inw.map(m => `<tr class="grp"><td colspan="5">${esc(m.note || 'Inward')} <span class="t">· ${tm(m.at)} · ${esc(m.byName || '')}</span></td></tr>` + m.lines.map(l => `<tr><td>${it(l)}</td><td>${esc(l.rack)}</td><td class="n">${fmt(l.delta)}</td><td></td>${box}</tr>`).join('')).join('');
-  const sh = ok.filter(m => m.type === 'SHIFT');
-  const shHtml = sh.map(m => { const a = m.lines.find(l => l.delta < 0) || m.lines[0], b2 = m.lines.find(l => l.delta > 0) || m.lines[1]; return `<tr><td>${it(a)}</td><td>${esc(a.rack)} → ${esc(b2.rack)}</td><td class="n">${fmt(Math.abs(a.delta))}</td><td class="t">${tm(m.at)} · ${esc(m.byName || '')}</td>${box}</tr>`; }).join('');
+  const sh = ok.filter(m => m.type === 'SHIFT' || m.type === 'COUNT'); const adj = ok.filter(m => m.type === 'ADJUST');
+  const adjHtml = adj.flatMap(m => m.lines.map(l => `<tr><td>${it(l)}</td><td>${l.delta > 0 ? 'Short (nahi mila)' : 'Extra (zyada mila)'}</td><td class="n">${l.delta > 0 ? '−' : '+'}${fmt(Math.abs(l.delta))}</td><td class="t">${tm(m.at)} · ${esc(m.byName || '')}</td>${box}</tr>`)).join('');
+  const shHtml = sh.flatMap(m => { const pairs = []; for (let i = 0; i + 1 < m.lines.length; i += 2) pairs.push([m.lines[i], m.lines[i + 1]]); return pairs.map(([a, b2]) => `<tr><td>${it(a)}</td><td>${esc(a.rack)} → ${esc(b2.rack)}</td><td class="n">${fmt(Math.abs(a.delta))}</td><td class="t">${tm(m.at)} · ${esc(m.byName || '')}</td>${box}</tr>`); }).join('');
   const head = '<tr><th>Item</th><th>Rack</th><th class="n">Qty</th><th>Time · by</th><th class="ck">✓</th></tr>';
   return `<!doctype html><html><head><meta charset="utf-8"><title>Day report ${esc(T.day)}</title><style>
     *{box-sizing:border-box}body{font:12.5px/1.35 Arial,sans-serif;color:#111;margin:14mm 12mm}h1{font-size:18px;margin:0}h2{font-size:14px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid #111}
@@ -1187,10 +1233,11 @@ function dayReportHtml(T, L) {
     .sign{display:flex;justify-content:space-between;margin-top:28px}.sign div{width:45%;border-top:1px solid #111;padding-top:4px}@media print{body{margin:8mm}}</style></head><body>
     <h1>${esc(S.settings.firm || S.coName || 'Stock Lite')} — Day report</h1>
     <div class="sub">${esc(dayLabel(T.day))} · printed ${esc(new Date().toLocaleString('en-IN'))} by ${esc(S.me.name)}${undone ? ` · ${undone} undone entr${undone > 1 ? 'ies' : 'y'} not shown` : ''}</div>
-    <div class="sum"><div>Less <b>−${fmt(sum(less, -1))}</b></div><div>Inward <b>+${fmt(sum(inw, 1))}</b></div><div>Rack shift <b>${sh.length}</b></div></div>
+    <div class="sum"><div>Less <b>−${fmt(sum(less, -1))}</b></div><div>Inward <b>+${fmt(sum(inw, 1))}</b></div><div>Rack shift / Ginti <b>${sh.length}</b></div></div>
     ${less.length ? `<h2>Less — maal gaya (party-wise)</h2><table>${head}${lessHtml}</table>` : ''}
     ${inw.length ? `<h2>Inward — maal aaya</h2><table>${head}${inHtml}</table>` : ''}
-    ${sh.length ? `<h2>Rack shift</h2><table>${head}${shHtml}</table>` : ''}
+    ${sh.length ? `<h2>Rack shift / Ginti</h2><table>${head}${shHtml}</table>` : ''}
+    ${adj.length ? `<h2>Ginti difference (adjusted)</h2><table>${head}${adjHtml}</table>` : ''}
     ${!ok.length ? '<p>No entries on this day.</p>' : ''}
     <div class="sign"><div>Checked by (name)</div><div>Sign / date</div></div>
     <script>setTimeout(()=>print(),300)<\/script></body></html>`;
