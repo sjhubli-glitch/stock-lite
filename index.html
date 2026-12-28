@@ -90,6 +90,14 @@ details summary{cursor:pointer;padding:4px 0}
 .bl{padding:10px 0;border-top:1px solid #edf1f4}.blt{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}.bl .row2 label{margin-top:4px}
 .filebtn{display:flex;align-items:center;justify-content:center;margin:0;cursor:pointer}
 .tile.solo{width:100%;height:150px}
+.sres{padding:4px 12px}
+.sl{display:grid;grid-template-columns:1fr 96px 96px;gap:8px;align-items:center;padding:10px 0;border-top:1px solid #edf1f4;min-height:52px}
+.sl:first-child{border-top:0}
+.sl-i{min-width:0}.sl-i b{font-size:17px;white-space:nowrap}.sl-i small{display:block;font-size:12.5px;color:#5b6b78}
+.sl-q{text-align:right;font-size:13px;color:#5b6b78;white-space:nowrap}.sl-q b{font-size:19px;color:#0f766e}
+.sl-r{justify-self:end;background:#17324d;color:#fff;border-radius:8px;padding:6px 10px;font-weight:800;font-size:14px;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
+.sl-r.tbd{background:#f59e0b;color:#1f1300}.sl-r.none{background:none;color:#5b6b78;font-weight:600;font-size:12.5px;padding:0}
+.sl.tot{background:#f6f9fb;margin:0 -12px;padding:8px 12px}.sl.tot .sl-i{font-size:13px;color:#5b6b78}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -495,10 +503,11 @@ function leaveDemo() { localStorage.removeItem('ald-lite-mode'); location.reload
 
 /* ---------- render ---------- */
 function go(v) {
-  if (!canEdit() && !['home', 'search'].includes(v)) v = 'search';
+  if (!canEdit()) v = 'search';
   S.view = v; window.scrollTo(0, 0);
   if (v === 'today') { S.today.day = S.today.day || liteToday(); loadToday(); }
   if (v === 'users') loadUsers();
+  if (v === 'search') setTimeout(() => { const el = $('sQ'); el && el.focus(); }, 0);
   if (v === 'paste' || v === 'less') { S.paste.day = S.paste.day || liteToday(); }
   render();
 }
@@ -562,8 +571,7 @@ async function logout() { if (S.less.list.length || S.inw.list.length) { if (!co
 /* ---------- home ---------- */
 function homePage() {
   const tot = S.rows.reduce((s, r) => s + r.qty, 0);
-  if (!canEdit()) return header('Stock Lite') + `<div class="stats"><div><b>${S.items.size}</b><span>items</span></div><div><b>${fmt(tot)}</b><span>sheets</span></div><div><b>${allRacks().length}</b><span>racks</span></div></div>
-    <button class="tile t-search solo" onclick="go('search')"><i>🔍</i><b>Stock dekho</b><span>Code likho → rack-wise qty</span></button><p class="ver">View only · ${LITE_VERSION}</p>`;
+  if (!canEdit()) { S.view = 'search'; setTimeout(() => { const el = $('sQ'); el && el.focus(); }, 0); return searchPage(); }
   return header('Stock Lite') + `<div class="stats"><div><b>${S.items.size}</b><span>items</span></div><div><b>${fmt(tot)}</b><span>sheets</span></div><div><b>${allRacks().length}</b><span>racks</span></div></div>
   <div class="tiles">
     <button class="tile t-search" onclick="go('search')"><i>🔍</i><b>Stock</b><span>Search code</span></button>
@@ -582,10 +590,10 @@ function searchPage() {
   softHtml = () => {
     const q = S.search.q; if (!q.trim()) return `<p class="muted center">Type a code, e.g. <b>618</b> or <b>618 UL</b></p>`;
     const list = findItems(q); if (!list.length) return `<div class="card center">No stock for <b>${esc(q)}</b></div>`;
-    return list.map(it => `<div class="card item"><div class="ih"><b>${esc(it.code)} ${esc(it.finish)}</b><span>${esc(it.thickness)}</span><em>${fmt(it.total)}</em></div>
-      <div class="racks">${it.racks.map(r => `<span><b>${esc(r.rack)}</b> ${fmt(r.qty)}</span>`).join('')}</div></div>`).join('');
+    return `<div class="card sres">${list.map(it => it.racks.map(r => `<div class="sl"><span class="sl-i"><b>${esc(it.code)} ${esc(it.finish)}</b><small>${esc(it.thickness)}</small></span><span class="sl-q"><b>${fmt(r.qty)}</b> sheets</span><span class="sl-r ${r.rack === LITE_TBD ? 'tbd' : ''}">${r.rack === LITE_TBD ? 'TBD' : 'Rack ' + esc(r.rack)}</span></div>`).join('')
+      + (it.racks.length > 1 ? `<div class="sl tot"><span class="sl-i">${esc(it.code)} ${esc(it.finish)} total</span><span class="sl-q"><b>${fmt(it.total)}</b> sheets</span><span class="sl-r none">${it.racks.length} racks</span></div>` : '')).join('')}</div>`;
   };
-  return header('🔍 Stock', true) + `<input id="sQ" class="inp big-inp" placeholder="Code…" value="${esc(S.search.q)}" autocomplete="off" oninput="S.search.q=this.value;renderSoft()"><div id="soft">${softHtml()}</div>`;
+  return header(canEdit() ? '🔍 Stock' : 'Stock Lite', canEdit()) + (canEdit() ? '' : `<p class="small muted">Code likho — jaise 618 ya 618 UL</p>`) + `<input id="sQ" class="inp big-inp" placeholder="Code…" value="${esc(S.search.q)}" autocomplete="off" oninput="S.search.q=this.value;renderSoft()"><div id="soft">${softHtml()}</div>`;
 }
 
 /* ---------- shared: item chips ---------- */
