@@ -166,6 +166,17 @@ details summary{cursor:pointer;padding:4px 0}
 .wfile{width:100%;height:50px;margin-top:12px}
 .tabs.three{grid-template-columns:1fr 1fr 1fr}.tabs.three button{font-size:13.5px}
 .rh{padding:10px 0 4px;margin:0}
+
+/* pick list */
+.ta.pk{height:120px}
+.pkc{padding:12px 14px}.pkh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.pkh b{font-size:16px}
+.pkl{padding:10px 0;border-top:1px solid var(--line)}.pkl.dim{opacity:.45}
+.pkl-h{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}.pkl-h b{font-size:16px}.pkl-h small{color:var(--muted)}
+.pk-want{font-size:13px;color:var(--muted);white-space:nowrap}.pk-want b{font-size:16px;color:var(--text)}
+.pkr{display:flex;flex-direction:column;gap:6px;margin:8px 0 4px}
+.pkr-r{display:grid;grid-template-columns:96px 1fr 88px;gap:8px;align-items:center;padding:4px 6px;border-radius:10px}
+.pkr-r.on{background:var(--acc-bg)}.pkr-r small{color:var(--muted);font-size:13px}.pkr-r .sl-r{min-width:0;max-width:96px}
+.pkl select{margin-top:8px}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -500,14 +511,15 @@ function liteDemoBackend() {
 function liteToday(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 /* ================= Stock Lite — screens ================= */
-const LITE_VERSION = 'Lite 2.2';
+const LITE_VERSION = 'Lite 2.3';
 const S = {
   B: null, user: null, me: null, settings: {}, maps: {}, rows: [], items: new Map(), loaded: false,
   view: 'login', busy: false, toast: '', toastBad: false,
   search: { q: '' },
   inw: { tab: 'manual', code: '', item: '', finish: '', thick: '', rack: '', qty: '', note: '', list: [] },
   bill: { text: '', lines: null, note: '', unread: [], file: '' },
-  less: { tab: 'manual', code: '', item: '', qty: '', alloc: {}, note: '', list: [] },
+  less: { tab: 'pick', code: '', item: '', qty: '', alloc: {}, note: '', list: [] },
+  pick: { text: '', res: null, alloc: {}, pick: {}, off: {} },
   paste: { day: '', text: '', res: null, pick: {}, on: {}, saved: null },
   shift: { code: '', item: '', from: '', to: '', qty: '' },
   today: { day: '', list: null },
@@ -1012,6 +1024,98 @@ async function billSave() {
   S.busy = false; render();
 }
 
+/* ---------- Pick list: one roll-group message → which rack, how many → edit → submit ---------- */
+let pickTimer = null;
+function pickInput(v) { S.pick.text = v; clearTimeout(pickTimer); pickTimer = setTimeout(() => { pickRead(); }, 350); }
+async function pickRead() {
+  const P = S.pick; const txt = String(P.text || '').trim();
+  P.alloc = {}; P.pick = {}; P.off = {};
+  if (!txt) { P.res = null; render(); return; }
+  const msgs = pasteSplit(txt).filter(m => m.lines.some(l => l.trim()));
+  let saved = new Set(); try { (await S.B.moves(liteToday())).forEach(m => { if (!m.undone) (m.msgKeys || []).forEach(k => saved.add(k)); }); } catch (_) {}
+  const res = { parties: [], skipped: [], unread: [] }; const sw = skipWord();
+  msgs.forEach((m, mi) => {
+    const rd = aldDReadMessage(m, sw); if (rd.deleted) return;
+    const key = msgKey(m); const why = rd.from ? rd.from : rd.cancel ? 'Cancelled' : saved.has(key) ? 'Already saved today' : '';
+    const party = { party: rd.party || '(no party)', key, entries: [], why };
+    rd.unread.forEach(u => res.unread.push(u));
+    rd.items.forEach((it, i) => { if (why) res.skipped.push({ text: it.text, why }); else if (it.rdc) res.skipped.push({ text: it.text, why: sw }); else party.entries.push({ id: 'p' + mi + '_' + i, it }); });
+    if (party.entries.length || why) res.parties.push(party);
+  });
+  P.res = res; pickPlan(); render();
+}
+/* resolve every line; default allocation = biggest rack first (keeps what the user already typed) */
+function pickPlan() {
+  const P = S.pick; if (!P.res) return; const used = new Map();
+  for (const g of P.res.parties) for (const e of g.entries) {
+    let r;
+    if (P.pick[e.id]) { const cand = S.rows.filter(x => aldDNum(x.code) === aldDNum(e.it.code)); r = aldDTake(P.pick[e.id], e.it.qty, cand, x => Math.max(0, x.qty), used, null); r.picked = true; }
+    else r = aldDResolve(e.it, S.rows, x => Math.max(0, x.qty), used);
+    if (r.status === 'ask' || r.picked) { const cand = S.rows.filter(x => aldDNum(x.code) === aldDNum(e.it.code)); const all = {}; cand.forEach(x => { all[aldDSku(x)] = x; }); r.options = Object.keys(all).map(k => ({ key: k, code: all[k].code, finish: all[k].finish, thickness: all[k].thickness })); }
+    e.r = r;
+    if (r.item && !P.alloc[e.id]) { P.alloc[e.id] = {}; (r.lines || []).forEach(l => { P.alloc[e.id][l.r.rack] = l.q; }); }
+  }
+}
+function pickItemOf(e) { return e.r && e.r.item ? S.items.get(itemKey(e.r.item.code, e.r.item.finish, e.r.item.thickness)) : null; }
+function pickSum(e) { return Object.values(S.pick.alloc[e.id] || {}).reduce((s, v) => s + (num(v) || 0), 0); }
+function pickTotal() { const P = S.pick; let t = 0; if (P.res) for (const g of P.res.parties) for (const e of g.entries) if (!P.off[e.id] && pickItemOf(e)) t += pickSum(e); return t; }
+function pickPage() {
+  const P = S.pick, res = P.res;
+  const top = `<div class="card"><label>Roll group ka message paste karein</label>
+    <textarea id="pkText" class="inp ta pk" placeholder="Party naam\n618 UL 10 sheet\n715 MT 5 sheet (.72mm)" oninput="pickInput(this.value)">${esc(P.text)}</textarea>
+    ${P.text ? `<button class="ghost sm" onclick="S.pick={text:'',res:null,alloc:{},pick:{},off:{}};render();setTimeout(()=>{const e=$('pkText');e&&e.focus()},0)">Clear</button>` : ''}</div>`;
+  if (!res) return top + `<p class="small muted">Message paste karte hi neeche list aayegi: har item kis rack se kitna nikalna hai. Badalna ho to badal dein, phir Submit.</p>`;
+  const tot = pickTotal();
+  const card = g => `<div class="card pkc"><div class="pkh"><b>${esc(g.party)}</b>${g.why ? `<span class="tag un">${esc(g.why)}</span>` : ''}</div>${g.entries.map(pickLine).join('')}</div>`;
+  return top + res.parties.map(card).join('')
+    + (res.unread.length ? `<div class="card warnbox small"><b>Samajh nahi aaya:</b>${res.unread.map(u => `<div>${esc(u)}</div>`).join('')}<div class="muted">Inko Manual se less karein.</div></div>` : '')
+    + (res.skipped.length ? `<details class="card"><summary><b>Less nahi hoga (${res.skipped.length})</b></summary>${res.skipped.map(x => `<div class="small li2"><span>${esc(x.text)}</span><em>${esc(x.why)}</em></div>`).join('')}</details>` : '')
+    + `<div class="sticky"><button class="big red" onclick="pickSubmit()" ${S.busy || !tot ? 'disabled' : ''}>✓ Submit — less ${fmt(tot)} sheets</button></div>`;
+}
+function pickLine(e) {
+  const P = S.pick, r = e.r || {}, it = pickItemOf(e), off = !!P.off[e.id];
+  const head = `<div class="pkl-h"><span><b>${esc(it ? it.code + ' ' + it.finish : e.it.text)}</b>${it ? ` <small>${esc(it.thickness)}</small>` : ''}</span><span class="pk-want">chahiye <b>${fmt(e.it.qty)}</b></span>
+     ${it ? `<button class="x" title="${off ? 'Wapas lo' : 'Is line ko chhodo'}" onclick="S.pick.off['${e.id}']=${!off};render()">${off ? '↺' : '✕'}</button>` : ''}</div>`;
+  let body = '';
+  if (r.options && (r.status === 'ask' || r.picked)) body += `<select class="inp sm-inp" onchange="S.pick.pick['${e.id}']=this.value;delete S.pick.alloc['${e.id}'];pickPlan();render()"><option value="">— item chunein (${esc(r.why || '')}) —</option>${r.options.map(o => `<option value="${esc(o.key)}" ${P.pick[e.id] === o.key ? 'selected' : ''}>${esc(o.code)} ${esc(o.finish)} ${esc(o.thickness)}</option>`).join('')}</select>`;
+  if (!it) return `<div class="pkl"><div class="pkl-h"><span><b>${esc(e.it.text)}</b></span><span class="tag ${r.status === 'notfound' ? 'un' : 'out'}">${r.status === 'notfound' ? 'stock mein nahi' : r.status === 'nostock' ? 'stock 0' : 'chunein'}</span></div>${body}</div>`;
+  const al = P.alloc[e.id] || {}; const sum = pickSum(e);
+  const racks = it.racks.filter(x => x.qty > 0 || al[x.rack]);
+  body += `<div class="pkr">${racks.map(x => `<div class="pkr-r ${num(al[x.rack]) > 0 ? 'on' : ''}"><span class="sl-r ${x.rack === LITE_TBD ? 'tbd' : ''}">${esc(rl(x.rack))}</span><small>${fmt(x.qty)} hai</small><input id="pk_${e.id}_${esc(x.rack)}" class="inp sm-inp" inputmode="decimal" value="${esc(al[x.rack] || '')}" placeholder="0" oninput="pickAlloc('${e.id}',${jsq(x.rack)},this.value)"></div>`).join('')}</div>
+    <div id="pks_${e.id}" class="small ${sum === e.it.qty ? 'muted' : 'warn'}">${pickSumText(e)}</div>`;
+  return `<div class="pkl ${off ? 'dim' : ''}">${head}${body}</div>`;
+}
+function pickSumText(e) { const s = pickSum(e), w = e.it.qty; return s === w ? `✓ ${fmt(s)} sheets` : s < w ? `${fmt(s)} of ${fmt(w)} — ${fmt(w - s)} kam (stock ${e.r && e.r.status === 'short' ? 'kam hai' : 'ya rack badlo'})` : `${fmt(s)} — ${fmt(s - w)} zyada`; }
+function pickAlloc(id, rack, v) {
+  const P = S.pick; P.alloc[id] = P.alloc[id] || {}; P.alloc[id][rack] = v;
+  let e = null; for (const g of P.res.parties) for (const x of g.entries) if (x.id === id) e = x;
+  const el = $('pks_' + id); if (el && e) { el.textContent = pickSumText(e); el.className = 'small ' + (pickSum(e) === e.it.qty ? 'muted' : 'warn'); }
+  const b = document.querySelector('.sticky .big'); if (b) { const t = pickTotal(); b.textContent = `✓ Submit — less ${fmt(t)} sheets`; b.disabled = !t; }
+}
+async function pickSubmit() {
+  const P = S.pick; if (!P.res) return;
+  const lines = [], keys = new Set(), parties = new Set(), need = new Map();
+  for (const g of P.res.parties) for (const e of g.entries) {
+    const it = pickItemOf(e); if (!it || P.off[e.id]) continue;
+    for (const [rack, v] of Object.entries(P.alloc[e.id] || {})) {
+      const q = num(v); if (!(q > 0)) continue;
+      const row = it.racks.find(x => x.rack === rack); const k = row ? row.id : rack;
+      need.set(k, (need.get(k) || 0) + q);
+      if (!row || need.get(k) > row.qty + 1e-9) return toast(`${it.code} ${it.finish}: ${rl(rack)} mein sirf ${fmt(row ? row.qty : 0)} hai.`, true);
+      lines.push({ code: it.code, finish: it.finish, thickness: it.thickness, rack, delta: -q, party: g.party });
+    }
+    keys.add(g.key); parties.add(g.party);
+  }
+  if (!lines.length) return toast('Kuch less karne ko nahi.', true);
+  S.busy = true; render();
+  try {
+    await S.B.apply(lines, { type: 'LESS', day: liteToday(), at: Date.now(), by: S.me.uid, byName: S.me.name, note: 'Pick list · ' + [...parties].join(', ').slice(0, 70), msgKeys: [...keys] });
+    toast(`✓ Less ho gaya: −${fmt(-lines.reduce((s, l) => s + l.delta, 0))} (${[...parties].join(', ').slice(0, 40)})`);
+    S.pick = { text: '', res: null, alloc: {}, pick: {}, off: {} };
+  } catch (e) { toast('Not saved: ' + (e.message || e), true); }
+  S.busy = false; render(); setTimeout(() => { const el = $('pkText'); el && el.focus(); }, 0);
+}
+
 /* ---------- less (manual) ---------- */
 function pendingLess(rowId) { return S.less.list.filter(l => l.rowId === rowId).reduce((s, l) => s + l.q, 0); }
 function lessFree(r) { return Math.max(0, r.qty - pendingLess(r.id)); }
@@ -1023,7 +1127,8 @@ function lessPlan(total) {
 }
 function lessPage() {
   const f = S.less;
-  const tabs = `<div class="tabs"><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.less.tab='manual';render()">${ic('pen')} Manual</button><button class="${f.tab === 'paste' ? 'on' : ''}" onclick="S.less.tab='paste';render()">${ic('paste')} Paste messages</button></div>`;
+  const tabs = `<div class="tabs three"><button class="${f.tab === 'pick' ? 'on' : ''}" onclick="S.less.tab='pick';render()">${ic('paste')} Pick list</button><button class="${f.tab === 'manual' ? 'on' : ''}" onclick="S.less.tab='manual';render()">${ic('pen')} Manual</button><button class="${f.tab === 'paste' ? 'on' : ''}" onclick="S.less.tab='paste';render()">${ic('cal')} Poora din</button></div>`;
+  if (f.tab === 'pick') return header('Less', true) + tabs + pickPage();
   if (f.tab === 'paste') return header('Less', true) + tabs + pastePage();
   const it = S.items.get(f.item);
   const sumAlloc = Object.values(f.alloc).reduce((s, v) => s + (num(v) || 0), 0);
