@@ -191,6 +191,9 @@ details summary{cursor:pointer;padding:4px 0}
 .seg.on.ok{background:var(--acc);border-color:var(--acc);color:#fff}.seg.on.other{background:#e9f0f8;border-color:var(--blue);color:var(--blue)}.seg.on.no{background:#eceff2;border-color:#9aa5b0;color:#374151}
 .obox{display:grid;grid-template-columns:1fr 84px;gap:8px;margin-top:8px}
 .ocount{text-align:center;font-size:13px;color:var(--muted);margin-bottom:6px;background:var(--bg);border-radius:8px;padding:4px}
+
+.inst{padding:10px}.instbtn{width:100%;height:46px}
+.ihelp{margin:10px 4px 2px 20px;padding:0;font-size:14px;line-height:1.6}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -525,7 +528,7 @@ function liteDemoBackend() {
 function liteToday(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 /* ================= Stock Lite — screens ================= */
-const LITE_VERSION = 'Lite 2.5';
+const LITE_VERSION = 'Lite 2.6';
 const S = {
   B: null, user: null, me: null, settings: {}, maps: {}, rows: [], items: new Map(), loaded: false,
   view: 'login', busy: false, toast: '', toastBad: false,
@@ -711,6 +714,23 @@ function render() {
 function renderSoft() { const el = $('soft'); if (el && typeof softHtml === 'function') el.innerHTML = softHtml(); }
 let softHtml = null;
 
+/* ---------- Install app (Add to Home screen) ---------- */
+function isInstalled() { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (_) { return false; } }
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; if (S.view !== 'search' || !S.search.q) render(); });
+window.addEventListener('appinstalled', () => { S.installEvt = null; S.installHelp = false; toast('✓ App install ho gaya. Home screen par "Stock Lite" icon dekhein.'); render(); });
+function installHtml() {
+  if (isInstalled()) return '';
+  const help = S.installHelp ? (isIOS()
+    ? `<ol class="ihelp"><li>Neeche <b>Share</b> button (□↑) dabayein</li><li><b>Add to Home Screen</b> → <b>Add</b></li></ol>`
+    : `<ol class="ihelp"><li>Chrome mein upar <b>⋮</b> dabayein</li><li><b>Install app</b> ya <b>Add to Home screen</b> → <b>Install</b></li></ol>`) : '';
+  return `<div class="card inst"><button class="ghost instbtn" onclick="installApp()">${ic('down')} Install app</button>${help}</div>`;
+}
+async function installApp() {
+  if (S.installEvt) { const e = S.installEvt; S.installEvt = null; try { e.prompt(); await e.userChoice; } catch (_) {} render(); return; }
+  S.installHelp = !S.installHelp; render();
+}
+
 /* ---------- login ---------- */
 function loginPage() {
   const cloud = S.B && S.B.kind === 'cloud';
@@ -730,7 +750,7 @@ function loginPage() {
     <label>Mobile number</label><input id="liId" class="inp" maxlength="40" inputmode="${S.B.kind === 'demo' ? 'text' : 'numeric'}" autocapitalize="off" autocomplete="username" placeholder="${S.B.kind === 'demo' ? 'admin' : '10 digit mobile'}">
     <label>PIN</label><input id="liPin" class="inp" type="password" inputmode="numeric" maxlength="20" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
     <button class="big" onclick="doLogin()" ${S.busy ? 'disabled' : ''}>Login</button>
-    ${S.B.kind === 'demo' ? `<p class="small muted">Demo: <b>admin</b> · PIN <b>123456</b> · data stays on this device only. <a href="#" onclick="leaveDemo();return false">Leave demo</a></p>` : ''}</div></div>`;
+    ${S.B.kind === 'demo' ? `<p class="small muted">Demo: <b>admin</b> · PIN <b>123456</b> · data stays on this device only. <a href="#" onclick="leaveDemo();return false">Leave demo</a></p>` : ''}</div>${installHtml()}</div>`;
 }
 async function doLogin() {
   const id = $('liId').value.trim(), pin = $('liPin').value.trim();
@@ -767,7 +787,7 @@ function homePage() {
     ${row('today', 'cal', 'Day report & entries', 'Print for checking, undo')}
     ${isAdmin() ? row('users', 'users', 'Users', 'Staff and view-only logins') + row('upload', 'upload', 'Upload stock', 'Excel or Tally file') + row('settings', 'gear', 'Settings', 'Firm name, backup') : ''}
   </div>
-  <p class="ver">${LITE_VERSION}</p>`;
+  ${installHtml()}<p class="ver">${LITE_VERSION}</p>`;
 }
 
 /* ---------- search ---------- */
@@ -776,7 +796,7 @@ function searchPage() {
   softHtml = () => {
     const q = S.search.q;
     if (/\n/.test(q.trim())) return orderHtml();
-    if (!q.trim()) return `<p class="muted center small">Code likhein (jaise <b>618</b> ya <b>618 UL</b>) — ya roll group ka <b>poora message paste</b> karein: rack aur qty dikh jayegi.</p>`;
+    if (!q.trim()) return (canEdit() ? '' : installHtml()) + `<p class="muted center small">Code likhein (jaise <b>618</b> ya <b>618 UL</b>) — ya roll group ka <b>poora message paste</b> karein: rack aur qty dikh jayegi.</p>`;
     const list = findItems(q); if (!list.length) return `<div class="card center">No stock for <b>${esc(q)}</b></div>`;
     return `<div class="card sres">${list.map(it => it.racks.map(r => `<div class="sl"><span class="sl-i"><b>${esc(it.code)} ${esc(it.finish)}</b><small>${esc(it.thickness)}</small></span><span class="sl-q"><b>${fmt(Math.abs(r.qty))}</b> ${r.qty < 0 ? 'zyada mila' : Math.abs(r.qty) === 1 ? 'sheet' : 'sheets'}</span><span class="sl-r ${r.rack === LITE_TBD ? 'tbd' : ''}">${r.rack === LITE_TBD ? (r.qty < 0 ? 'Extra' : 'TBD') : 'Rack ' + esc(r.rack)}</span></div>`).join('')
       + (it.racks.length > 1 ? `<div class="sl tot"><span class="sl-i">${esc(it.code)} ${esc(it.finish)} total</span><span class="sl-q"><b>${fmt(it.total)}</b> sheets</span><span class="sl-r none">${it.racks.length} racks</span></div>` : '')).join('')}</div>`;
