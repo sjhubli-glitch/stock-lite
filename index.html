@@ -194,6 +194,14 @@ details summary{cursor:pointer;padding:4px 0}
 
 .inst{padding:10px}.instbtn{width:100%;height:46px}
 .ihelp{margin:10px 4px 2px 20px;padding:0;font-size:14px;line-height:1.6}
+
+/* recent searches */
+.recent .lh{padding:10px 0 4px}
+.linkbtn{border:0;background:none;color:var(--muted);font-size:13px;padding:4px 0}
+.rc{display:grid;grid-template-columns:1fr 56px 104px;gap:8px;align-items:center;width:100%;min-height:52px;padding:8px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left}
+.rc-i b{font-size:15.5px}.rc-i small{display:block;font-size:12px;color:var(--muted)}.rc-m{font-style:normal;font-size:12px;color:var(--muted);margin-left:4px}
+.rc-q{text-align:right}.rc-q b{font-size:17px}
+.rc-r{justify-self:end;font-size:13px;font-weight:600;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px;max-width:104px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head><body><div id="app"></div>
 <script>
@@ -528,7 +536,7 @@ function liteDemoBackend() {
 function liteToday(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
 /* ================= Stock Lite — screens ================= */
-const LITE_VERSION = 'Lite 2.6';
+const LITE_VERSION = 'Lite 2.7';
 const S = {
   B: null, user: null, me: null, settings: {}, maps: {}, rows: [], items: new Map(), loaded: false,
   view: 'login', busy: false, toast: '', toastBad: false,
@@ -796,21 +804,41 @@ function searchPage() {
   softHtml = () => {
     const q = S.search.q;
     if (/\n/.test(q.trim())) return orderHtml();
-    if (!q.trim()) return (canEdit() ? '' : installHtml()) + `<p class="muted center small">Code likhein (jaise <b>618</b> ya <b>618 UL</b>) — ya roll group ka <b>poora message paste</b> karein: rack aur qty dikh jayegi.</p>`;
+    if (!q.trim()) { const rh = recentHtml(); return rh + (canEdit() ? '' : installHtml()) + (rh ? '' : `<p class="muted center small">Code likhein (jaise <b>618</b> ya <b>618 UL</b>) — ya roll group ka <b>poora message paste</b> karein: rack aur qty dikh jayegi.</p>`); }
     const list = findItems(q); if (!list.length) return `<div class="card center">No stock for <b>${esc(q)}</b></div>`;
     return `<div class="card sres">${list.map(it => it.racks.map(r => `<div class="sl"><span class="sl-i"><b>${esc(it.code)} ${esc(it.finish)}</b><small>${esc(it.thickness)}</small></span><span class="sl-q"><b>${fmt(Math.abs(r.qty))}</b> ${r.qty < 0 ? 'zyada mila' : Math.abs(r.qty) === 1 ? 'sheet' : 'sheets'}</span><span class="sl-r ${r.rack === LITE_TBD ? 'tbd' : ''}">${r.rack === LITE_TBD ? (r.qty < 0 ? 'Extra' : 'TBD') : 'Rack ' + esc(r.rack)}</span></div>`).join('')
       + (it.racks.length > 1 ? `<div class="sl tot"><span class="sl-i">${esc(it.code)} ${esc(it.finish)} total</span><span class="sl-q"><b>${fmt(it.total)}</b> sheets</span><span class="sl-r none">${it.racks.length} racks</span></div>` : '')).join('')}</div>`;
   };
   return header(canEdit() ? 'Stock' : (S.settings.firm || S.coName || 'Stock Lite'), canEdit())
-    + `<div class="sbox"><textarea id="sQ" class="inp big-inp sq ${isMsg ? 'msg' : ''}" rows="1" placeholder="Code… ya message paste" autocomplete="off" oninput="searchInput(this)">${esc(S.search.q)}</textarea>${S.search.q ? `<button class="sclear" onclick="searchClear()" aria-label="Clear">✕</button>` : ''}</div>
+    + `<div class="sbox"><textarea id="sQ" class="inp big-inp sq ${isMsg ? 'msg' : ''}" rows="1" placeholder="Code… ya message paste" autocomplete="off" oninput="searchInput(this)">${esc(S.search.q)}</textarea><button id="sClr" class="sclear" onclick="searchClear()" aria-label="Clear" ${S.search.q ? '' : 'hidden'}>✕</button></div>
     <div id="soft">${softHtml()}</div>`;
+}
+/* last 20 searches on this phone: tap to open again */
+let recentTimer = null;
+const recentKey = () => 'ald-lite-recent-' + (S.cid || 'demo');
+function recentList() { try { return JSON.parse(localStorage.getItem(recentKey()) || '[]'); } catch (_) { return []; } }
+function recentAdd(q) {
+  q = liteNorm(q); if (!q || /\n/.test(q) || !findItems(q).length) return;
+  const l = [q, ...recentList().filter(x => x !== q)].slice(0, 20);
+  try { localStorage.setItem(recentKey(), JSON.stringify(l)); } catch (_) {}
+}
+function recentOpen(q) { S.search.q = q; recentAdd(q); render(); }
+function recentHtml() {
+  const l = recentList(); if (!l.length) return '';
+  const rows = l.map(q => {
+    const its = findItems(q); if (!its.length) return '';
+    const it = its[0], more = its.length > 1 ? ` <em class="rc-m">+${its.length - 1}</em>` : '';
+    const racks = it.racks.filter(r => r.qty > 0).map(r => r.rack === LITE_TBD ? 'TBD' : r.rack);
+    return `<button class="rc" onclick="recentOpen(${jsq(q)})"><span class="rc-i"><b>${esc(it.code)} ${esc(it.finish)}</b>${more}<small>${esc(it.thickness)}</small></span><span class="rc-q"><b>${fmt(it.total)}</b></span><span class="rc-r">${esc(racks.slice(0, 3).join(', '))}${racks.length > 3 ? '…' : ''}</span></button>`;
+  }).join('');
+  return rows ? `<div class="card sres recent"><div class="lh"><b class="small muted">Pichhli search</b><button class="linkbtn" onclick="localStorage.removeItem(recentKey());renderSoft()">Clear</button></div>${rows}</div>` : '';
 }
 function searchClear() { S.search.q = ''; S.order = null; render(); setTimeout(() => { const el = $('sQ'); el && el.focus(); }, 0); }
 let orderTimer = null;
 function searchInput(el) {
-  S.search.q = el.value;
+  S.search.q = el.value; const cb = $('sClr'); if (cb) cb.hidden = !el.value;
   const multi = /\n/.test(el.value.trim()); el.classList.toggle('msg', multi);
-  if (!multi) { S.order = null; renderSoft(); return; }
+  if (!multi) { S.order = null; renderSoft(); clearTimeout(recentTimer); recentTimer = setTimeout(() => recentAdd(el.value), 1500); return; }
   clearTimeout(orderTimer); orderTimer = setTimeout(orderRead, 300);
 }
 
